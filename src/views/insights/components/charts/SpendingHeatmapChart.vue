@@ -13,7 +13,7 @@ const GAP = 4; // px, between cells (single source: fed to the grid styles below
 const LABEL_W = 40; // px, weekday label column (single source: fed to styles below)
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-// Reactive "today" that rolls over at midnight, so the YTD window, the today
+// Reactive "today" that rolls over at midnight, so the 12-month window, the today
 // ring and the year list stay correct when the view is left open across days.
 const today = ref(new Date());
 let midnightTimer: number | undefined;
@@ -34,13 +34,13 @@ const availableYears = computed(() => {
   return Array.from(years).sort((a, b) => b - a);
 });
 
-// 'YTD' = trailing 12 months (the app-wide YTD convention) or a calendar year.
-const selectedRange = ref<string>("YTD");
+// 'last12Months' or a calendar year.
+const selectedRange = ref<string>("last12Months");
 
 const rangeBounds = computed(() => {
   const t = today.value;
-  if (selectedRange.value === "YTD") {
-    const { startDate, endDate } = getDateRange("ytd");
+  if (selectedRange.value === "last12Months") {
+    const { startDate, endDate } = getDateRange("last12Months");
     return { start: startDate, end: endDate };
   }
   const year = Number(selectedRange.value);
@@ -260,8 +260,8 @@ function onDayClick(cell: DayCell) {
           v-model="selectedRange"
           class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none cursor-pointer"
         >
-          <option value="YTD">
-            YTD
+          <option value="last12Months">
+            Last 12 Months
           </option>
           <option
             v-for="year in availableYears"

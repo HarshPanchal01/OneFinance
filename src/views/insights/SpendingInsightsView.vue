@@ -25,7 +25,7 @@ const { formatCurrency } = useFormatter();
 // ===============================================
 
 onMounted(async () => {
-  // Ensure trends are loaded matching the default 'YTD'
+  // Ensure trends are loaded matching the default 'last12Months'
   await store.fetchRollingMonthlyTrends();
   await store.fetchNetWorthTrend();
 
@@ -47,8 +47,8 @@ const savingsTimeRange = ref<string>('thisMonth');
 const avgSpendTimeRange = ref<string>('thisMonth');
 const netCashFlowTimeRange = ref<string>('thisMonth');
 const expenseBreakdownTimeRange = ref<string>('thisMonth');
-const cashFlowOption = ref<string>('YTD');
-const netWorthOption = ref<string>('YTD');
+const cashFlowOption = ref<string>('last12Months');
+const netWorthOption = ref<string>('last12Months');
 
 // Custom Date Ranges (Actual used for metrics)
  
@@ -62,7 +62,7 @@ const expenseBreakdownCustomDate = ref<any>(null);
 
 // Watcher for cashFlowOption
 watch(cashFlowOption, async (newVal) => {
-    if (newVal === 'YTD') {
+    if (newVal === 'last12Months') {
         await store.fetchRollingMonthlyTrends();
     } else {
         await store.fetchMonthlyTrends(parseInt(newVal));
@@ -206,8 +206,8 @@ const availableYears = computed(() => {
               v-model="cashFlowOption"
               class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none cursor-pointer"
             >
-              <option value="YTD">
-                YTD
+              <option value="last12Months">
+                Last 12 Months
               </option>
               <option
                 v-for="year in availableYears"
@@ -235,8 +235,8 @@ const availableYears = computed(() => {
               v-model="netWorthOption"
               class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none cursor-pointer"
             >
-              <option value="YTD">
-                YTD
+              <option value="last12Months">
+                Last 12 Months
               </option>
               <option
                 v-for="year in availableYears"

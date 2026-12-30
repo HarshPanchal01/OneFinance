@@ -24,7 +24,7 @@ vi.mock("node:module", async (original) => {
   return { ...(await original<typeof import("node:module")>()), createRequire: () => () => RecordingDatabase };
 });
 
-import { adjustAccountCash, lockDatabase, openDatabase, searchTransactions } from "../electron/db";
+import { adjustAccountCash, getRollingMonthlyTrends, lockDatabase, openDatabase, searchTransactions } from "../electron/db";
 
 const originalTz = process.env.TZ;
 beforeAll(() => { process.env.TZ = "America/Toronto"; });
@@ -53,5 +53,10 @@ describe("database dates at 9pm in Toronto", () => {
   it("ends an open-ended search at today", () => {
     searchTransactions({ fromDate: "2026-12-01" });
     expect(statements[0].args).toEqual(["2026-12-01", "2026-12-30"]);
+  });
+
+  it("covers exactly 12 months in the rolling trend, each month once", () => {
+    const months = getRollingMonthlyTrends().map(t => `${t.year}-${t.month}`);
+    expect(months).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(m => `2026-${m}`));
   });
 });

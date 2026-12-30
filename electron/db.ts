@@ -1548,9 +1548,8 @@ export function updateTransactionsAccount(ids: number[], accountId: number): boo
 export function getRollingMonthlyTrends(): MonthlyTrend[] {
   const now = new Date();
 
-  // 13 months inclusive: Current Month back to Same Month Last Year
-  // Start Date: 1st of (Current Month - 12)
-  const startDate = new Date(now.getFullYear(), now.getMonth() - 12, 1);
+  // 12 months including the current one
+  const startDate = new Date(now.getFullYear(), now.getMonth() - 11, 1);
   // End Date: Last day of Current Month
   const endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 
@@ -1575,8 +1574,7 @@ export function getRollingMonthlyTrends(): MonthlyTrend[] {
   const trends: MonthlyTrend[] = [];
   const ptr = new Date(startDate);
   
-  // Loop 13 times
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < 12; i++) {
      const y = ptr.getFullYear();
      const m = ptr.getMonth() + 1;
      const yearStr = y.toString();

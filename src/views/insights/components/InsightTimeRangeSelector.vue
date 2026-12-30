@@ -14,9 +14,9 @@ const defaultOptions = [
   { value: "thisMonth", label: "This Month" },
   { value: "last3Months", label: "Last 3 Months" },
   { value: "last6Months", label: "Last 6 Months" },
+  { value: "last12Months", label: "Last 12 Months" },
   { value: "lastYear", label: "Last Year" },
   { value: "thisYear", label: "This Year" },
-  { value: "ytd", label: "YTD" },
   { value: "allTime", label: "All Time" },
   { value: "custom", label: "Custom" },
 ];

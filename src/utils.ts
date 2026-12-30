@@ -379,8 +379,10 @@ export function getDateRange(range: string, transactions?: TransactionWithCatego
     startDate = new Date(now.getFullYear(), 0, 1);
     endDate = new Date(now.getFullYear(), 11, 31);
     endDate.setHours(23, 59, 59, 999);
-  } else if (range === 'ytd') {
-    startDate = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
+  } else if (range === 'last12Months') {
+    // Counted from tomorrow so today's date isn't included twice (this year and last)
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    startDate = new Date(tomorrow.getFullYear() - 1, tomorrow.getMonth(), tomorrow.getDate());
   } else if (range === 'allTime') {
     startDate = new Date(0); 
     
@@ -552,7 +554,7 @@ export function getTimeRangeLabel(range: string, customRange?: DateRange): strin
     case 'last6Months': return 'last 6 months';
     case 'lastYear': return 'last year';
     case 'thisYear': return 'this year (projected)';
-    case 'ytd': return 'last 12 months (YTD)';
+    case 'last12Months': return 'last 12 months';
     case 'allTime': return 'all time history';
     case 'custom':
     case 'custom_edit': 

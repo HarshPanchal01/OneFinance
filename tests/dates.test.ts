@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { useFinanceStore } from "@/stores/finance";
-import { addDaysIso, eachDayIso, formatDayLabel, isoYear } from "@/utils";
+import { addDaysIso, eachDayIso, formatDayLabel, getDateRange, isoYear, toIsoDateString } from "@/utils";
 
 // Every bug here only shows up west of Greenwich, so pin the zone: CI runs in UTC,
 // where the broken code passes.
@@ -52,6 +52,22 @@ describe("eachDayIso", () => {
 
   it("is empty when the start is after the end", () => {
     expect(eachDayIso("2026-03-10", "2026-03-09")).toEqual([]);
+  });
+});
+
+describe("getDateRange last12Months", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it.each([
+    ["2026-12-30", "2025-12-31"],
+    ["2026-12-31", "2026-01-01"],
+    ["2028-02-28", "2027-03-01"],
+    ["2028-02-29", "2027-03-01"],
+    ["2029-02-28", "2028-03-01"],
+  ])("on %s starts at %s", (today, start) => {
+    vi.useFakeTimers({ now: new Date(`${today}T21:00:00-05:00`), toFake: ["Date"] });
+    const { startDate, endDate } = getDateRange("last12Months");
+    expect([toIsoDateString(startDate), toIsoDateString(endDate)]).toEqual([start, today]);
   });
 });
 
