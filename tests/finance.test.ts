@@ -462,6 +462,32 @@ describe("getHistoricalFxRates", () => {
     expect(rates.get("2026-06-13")).toBe(1.37);
   });
 
+  // Timestamps copied from a live USDCAD=X response for the week of Mon 2026-07-06.
+  it("uses the rate of the trade date itself in summer, not the next day's", async () => {
+    mockChart.mockResolvedValue({
+      meta: { currency: "CAD", exchangeTimezoneName: "Europe/London" },
+      quotes: [
+        { date: new Date("2026-07-05T23:00:00.000Z"), close: 1.01 },
+        { date: new Date("2026-07-06T23:00:00.000Z"), close: 1.02 },
+        { date: new Date("2026-07-07T23:00:00.000Z"), close: 1.03 },
+      ],
+    });
+    const rates = await getHistoricalFxRates("USD", "CAD", ["2026-07-06", "2026-07-07", "2026-07-08"]);
+    expect([...rates.values()]).toEqual([1.01, 1.02, 1.03]);
+  });
+
+  it("keeps winter rates on their own day", async () => {
+    mockChart.mockResolvedValue({
+      meta: { currency: "CAD", exchangeTimezoneName: "Europe/London" },
+      quotes: [
+        { date: new Date("2026-12-07T00:00:00.000Z"), close: 1.01 },
+        { date: new Date("2026-12-08T00:00:00.000Z"), close: 1.02 },
+      ],
+    });
+    const rates = await getHistoricalFxRates("USD", "CAD", ["2026-12-07", "2026-12-08"]);
+    expect([...rates.values()]).toEqual([1.01, 1.02]);
+  });
+
   it("maps identity pairs to 1 without a network call", async () => {
     const rates = await getHistoricalFxRates("CAD", "CAD", ["2026-06-10"]);
     expect(rates.get("2026-06-10")).toBe(1);
