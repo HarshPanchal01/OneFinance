@@ -26,6 +26,33 @@ export function toIsoDateString(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+// new Date("YYYY-MM-DD") means UTC midnight, which is still the previous day
+// anywhere west of Greenwich. Read stored dates through these helpers instead.
+function parseIsoDate(date: string): Date {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+export function isoYear(date: string): number {
+  return parseIsoDate(date).getFullYear();
+}
+
+export function addDaysIso(date: string, days: number): string {
+  const d = parseIsoDate(date);
+  d.setDate(d.getDate() + days);
+  return toIsoDateString(d);
+}
+
+export function eachDayIso(from: string, to: string): string[] {
+  const days: string[] = [];
+  for (let day = from; day <= to; day = addDaysIso(day, 1)) days.push(day);
+  return days;
+}
+
+export function formatDayLabel(date: string): string {
+  return parseIsoDate(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
 export function formatDate(dateString: string, locale = 'en-US'): string {
   if (!dateString) return '';
   const date = new Date(dateString);

@@ -3,6 +3,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { app } from "electron";
 import { Account, AccountType, Budget, SavingsGoal, CategorizationRule, Category, CreateTransactionInput, LedgerMonth, SearchOptions, Transaction, TransactionWithCategory, MonthlyTrend, DailyTransactionSum, RecurringTransaction, InvestmentHolding, InvestmentTransaction, InvestmentDividend, InvestmentHistory, isProtectedCategoryName, isProtectedAccountTypeName } from "@/types";
+import { toIsoDateString } from "@/utils";
 import { migrateDatabase } from "./migration";
 
 export const databaseVersion = 2.0;
@@ -1257,7 +1258,7 @@ export function searchTransactions(
       params.push(fromDate, toDate);
     } else {
       // From date to today
-      const today = new Date().toISOString().split('T')[0];
+      const today = toIsoDateString(new Date());
       sql += " AND t.date BETWEEN ? AND ?";
       params.push(fromDate, today);
     }
@@ -2309,7 +2310,7 @@ export function createInvestmentHistoryEntry(accountId: number, totalValue: numb
 }
 
 export function adjustAccountCash(accountId: number, amount: number, notes: string): any {
-  const today = new Date().toISOString().split('T')[0];
+  const today = toIsoDateString(new Date());
   const type = amount >= 0 ? 'income' : 'expense';
 
   const stmt = db.prepare(`

@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, computed, toRaw } from "vue";
 import { useSettingsStore } from "@/stores/settings";
-import { closeOnOrBefore, computeGoalProjection, dividendCashImpact, getCustomRangeObj, getExpenseBreakdownForRange, getMetricsForRange, getPreviousDateRange, isExpenseLike, toIsoDateString, tradeCashImpact, type ImportData } from "@/utils";
+import { addDaysIso, closeOnOrBefore, computeGoalProjection, dividendCashImpact, eachDayIso, getCustomRangeObj, getExpenseBreakdownForRange, getMetricsForRange, getPreviousDateRange, isExpenseLike, isoYear, toIsoDateString, tradeCashImpact, type ImportData } from "@/utils";
 import { compareRules, nextRulePriority } from "@/rules";
 import type {
   Budget,
@@ -855,10 +855,7 @@ export const useFinanceStore = defineStore("finance", () => {
     let result = await window.electronAPI.getTransactions(ledgerMonth);
 
     if (yearOnly && !ledgerMonth) {
-      result = result.filter(t => {
-        const d = new Date(t.date);
-        return d.getFullYear() === yearOnly;
-      });
+      result = result.filter(t => isoYear(t.date) === yearOnly);
     }
 
     console.log(`[Store] Fetched ${result.length} transactions`);
@@ -1282,12 +1279,8 @@ export const useFinanceStore = defineStore("finance", () => {
       // Note: alerts are evaluated every day including weekends so 24/7 markets
       // (crypto) are covered. Closed markets (stocks) self-suppress — price is
       // static, so the percent change is ~0 and nothing fires.
-      const todayStr = new Date().toISOString().split('T')[0];
-      const isoDaysAgo = (n: number) => {
-        const d = new Date();
-        d.setDate(d.getDate() - n);
-        return d.toISOString().split('T')[0];
-      };
+      const todayStr = toIsoDateString(new Date());
+      const isoDaysAgo = (n: number) => addDaysIso(todayStr, -n);
       const alertQueue: PriceAlert[] = [];
 
       for (const quote of quotes) {
@@ -1382,7 +1375,7 @@ export const useFinanceStore = defineStore("finance", () => {
       await refreshFxRates();
       await fetchAccounts();
 
-      const today = new Date().toISOString().split('T')[0];
+      const today = toIsoDateString(new Date());
 
       // Record history for each investment account
       const investmentAccounts = accounts.value.filter(a => {
@@ -1436,17 +1429,14 @@ export const useFinanceStore = defineStore("finance", () => {
         // history (e.g. the first sync backfills years) — recompute from there
         const divStart = acc.id != null ? dividendBackfillStart[acc.id] : undefined;
         if (divStart && divStart < startDateStr) startDateStr = divStart;
+        // v2.0.0 used the UTC day, so an evening run could leave a row dated
+        // tomorrow; without this cap, today would be skipped until then.
+        if (startDateStr > today) startDateStr = today;
         
         // We re-calculate the last recorded day anyway to ensure it has latest prices
         if (startDateStr < oldestRequiredDate) oldestRequiredDate = startDateStr;
         
-        const missingDates = [];
-        const current = new Date(startDateStr);
-        while (current.toISOString().split('T')[0] <= today) {
-          missingDates.push(current.toISOString().split('T')[0]);
-          current.setDate(current.getDate() + 1);
-        }
-        datesByAccount.set(acc.id, missingDates);
+        datesByAccount.set(acc.id, eachDayIso(startDateStr, today));
       }
 
       if (datesByAccount.size > 0) {

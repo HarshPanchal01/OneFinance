@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import AppChart from "@/components/AppChart.vue";
-import { formatDate } from "@/utils";
+import { addDaysIso, eachDayIso, formatDate, formatDayLabel } from "@/utils";
 import { useFormatter } from "@/composables/useFormatter";
 import { useSettingsStore } from "@/stores/settings";
 import { useFinanceStore } from "@/stores/finance";
@@ -52,18 +52,9 @@ const chartDataObj = computed(() => {
     const padded = [];
     for (let i = 0; i < aggregated.length - 1; i++) {
       padded.push(aggregated[i]);
-      const currentStr = aggregated[i].date;
-      const nextStr = aggregated[i + 1].date;
-      
-      const current = new Date(currentStr);
-      current.setDate(current.getDate() + 1);
-      
-      while (current.toISOString().split('T')[0] < nextStr) {
-        padded.push({
-          date: current.toISOString().split('T')[0],
-          totalValue: aggregated[i].totalValue
-        });
-        current.setDate(current.getDate() + 1);
+      const { date, totalValue } = aggregated[i];
+      for (const gapDay of eachDayIso(addDaysIso(date, 1), addDaysIso(aggregated[i + 1].date, -1))) {
+        padded.push({ date: gapDay, totalValue });
       }
     }
     padded.push(aggregated[aggregated.length - 1]);
@@ -125,10 +116,7 @@ const chartDataObj = computed(() => {
 
 const chartData = computed(() => {
   const displayTrends = chartDataObj.value;
-  const labels = displayTrends.map((t) => {
-    // Format to "May 14" etc.
-    return new Date(t.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  });
+  const labels = displayTrends.map((t) => formatDayLabel(t.date));
   const dataTotal = displayTrends.map((t) => t.totalValue);
   const dataBenchmark = displayTrends.map((t) => (t as any).benchmark);
 
