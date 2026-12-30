@@ -293,10 +293,10 @@ const chartOptions = computed(() => {
 
     <div
       v-show="isExpanded"
-      class="grid grid-cols-1 lg:grid-cols-4 gap-4"
+      class="grid grid-cols-1 lg:grid-cols-[minmax(20.5rem,1fr)_minmax(0,3fr)] gap-4"
     >
       <!-- Input Form -->
-      <div class="bg-white dark:bg-gray-800 shadow-sm border border-gray-200 dark:border-gray-700 rounded-xl p-5 lg:col-span-1 flex flex-col gap-4">
+      <div class="bg-white dark:bg-gray-800 shadow-sm border border-gray-200 dark:border-gray-700 rounded-xl p-5 flex flex-col gap-4">
         <div>
           <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Initial Principal:</label>
           <AmountInput
@@ -462,7 +462,7 @@ const chartOptions = computed(() => {
       <!-- Placeholder before first calculation -->
       <div
         v-if="!hasCalculated"
-        class="lg:col-span-3 flex items-center justify-center rounded-xl border border-dashed border-gray-200 dark:border-gray-700"
+        class="flex items-center justify-center rounded-xl border border-dashed border-gray-200 dark:border-gray-700"
       >
         <div class="text-center py-12">
           <i class="pi pi-chart-line text-4xl text-gray-300 dark:text-gray-600 mb-3 block" />
@@ -475,10 +475,10 @@ const chartOptions = computed(() => {
       <!-- Results & Chart -->
       <div
         v-else
-        class="lg:col-span-3 flex flex-col gap-4"
+        class="flex flex-col gap-4"
       >
         <!-- Metrics Grid -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 min-[1680px]:grid-cols-5 gap-3">
           <div class="card p-4">
             <p class="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
               Future Value

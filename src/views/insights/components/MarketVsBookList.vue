@@ -186,7 +186,7 @@ watch(() => props.highlightedSymbol, async (newSymbol) => {
                   {{ asset.symbol }}
                 </span>
                 <span
-                  class="text-[10px] text-gray-500 dark:text-gray-400 truncate max-w-[150px]"
+                  class="text-[10px] text-gray-500 dark:text-gray-400 truncate max-w-[16rem]"
                   :title="asset.name || asset.symbol"
                 >{{ asset.name || asset.symbol }}</span>
               </div>

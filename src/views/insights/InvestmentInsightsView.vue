@@ -8,6 +8,7 @@ import MarketVsBookList from './components/MarketVsBookList.vue';
 import PortfolioGrowthChart from './components/charts/PortfolioGrowthChart.vue';
 import InsightMetricCard from '@/views/insights/components/InsightMetricCard.vue';
 import InsightTimeRangeSelector from '@/views/insights/components/InsightTimeRangeSelector.vue';
+import ChartCardHeader from '@/views/insights/components/ChartCardHeader.vue';
 import TradeHistoryModal from '@/views/investments/components/TradeHistoryModal.vue';
 import SectorBreakdownModal from './components/SectorBreakdownModal.vue';
 import HistoricalHoldingsModal from './components/HistoricalHoldingsModal.vue';
@@ -54,14 +55,14 @@ const globalInvestmentTransactions = ref<InvestmentTransaction[]>([]);
  
 const rawHistories = ref<any[]>([]);
 
+const investmentAccounts = computed(() => store.accounts.filter(a => {
+  const type = store.accountTypes.find(at => at.id === a.accountTypeId);
+  return type?.classification === 'investment';
+}));
+
 async function fetchGlobalHistory() {
-  const investmentAccounts = store.accounts.filter(a => {
-    const type = store.accountTypes.find(at => at.id === a.accountTypeId);
-    return type?.classification === 'investment';
-  });
-  
   const histories = [];
-  for (const acc of investmentAccounts) {
+  for (const acc of investmentAccounts.value) {
       const h = await window.electronAPI.getInvestmentHistory(acc.id);
       histories.push(...h);
   }
@@ -104,19 +105,12 @@ async function refreshPrices() {
   store.startRefreshCooldown();
 }
 
-const totalPortfolioValue = computed(() => {
-  const investmentAccounts = store.accounts.filter(a => {
-    const type = store.accountTypes.find(at => at.id === a.accountTypeId);
-    return type?.classification === 'investment';
-  });
-  return investmentAccounts.reduce((sum, a) => sum + (a.balance || 0), 0);
-});
+const totalPortfolioValue = computed(() =>
+  investmentAccounts.value.reduce((sum, a) => sum + (a.balance || 0), 0)
+);
 
 // Helper to determine if an account is an investment account
-const investmentAccountIds = computed(() => new Set(store.accounts.filter(a => {
-  const type = store.accountTypes.find(at => at.id === a.accountTypeId);
-  return type?.classification === 'investment';
-}).map(a => a.id)));
+const investmentAccountIds = computed(() => new Set(investmentAccounts.value.map(a => a.id)));
 
 const isInvestment = (id: number) => investmentAccountIds.value.has(id);
 
@@ -238,7 +232,7 @@ const contributionsData = computed(() => {
 </script>
 
 <template>
-  <div class="space-y-6 pb-6 max-w-full overflow-x-hidden overflow-y-auto h-full pr-2">
+  <div class="flex flex-col gap-6 pb-4 max-w-full overflow-x-hidden overflow-y-auto h-full pr-2">
     <header class="flex items-center justify-between shrink-0">
       <div>
         <div class="flex items-center space-x-3">
@@ -263,7 +257,7 @@ const contributionsData = computed(() => {
     </header>
 
     <!-- Metrics Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 shrink-0">
       <!-- Period Return -->
       <InsightMetricCard
         v-model:model-value="returnTimeRange"
@@ -322,156 +316,147 @@ const contributionsData = computed(() => {
       </InsightMetricCard>
     </div>
 
-    <!-- Charts Row 1 -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-6 mt-4">
+    <!-- Rows share the spare window height, 350px at least. The two pies need the width
+         more than the order: below 1680px they sit side by side under a full-width table. -->
+    <div class="flex-auto shrink-0 grid grid-cols-1 lg:grid-cols-2 min-[1680px]:grid-cols-3 auto-rows-[minmax(350px,1fr)] gap-6">
       <!-- Market vs Book Value -->
-      <div class="card p-4 lg:col-span-2 xl:col-span-3 flex flex-col h-[350px]">
-        <div class="relative flex items-center justify-end mb-4 shrink-0 min-h-[32px]">
-          <h3 class="absolute left-1/2 -translate-x-1/2 font-semibold text-gray-700 dark:text-gray-200 text-sm lg:text-base text-center whitespace-nowrap pointer-events-none">
-            Book Value of Assets
-          </h3>
-          <div class="z-10 flex gap-2">
-            <select
-              v-model="bookValueAccountId"
-              class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 outline-none cursor-pointer max-w-[120px] truncate"
-            >
-              <option value="all">
-                All Accounts
-              </option>
-              <option
-                v-for="acc in store.accounts.filter(a => isInvestment(a.id))"
-                :key="acc.id"
-                :value="acc.id.toString()"
-              >
-                {{ acc.accountName }}
-              </option>
-            </select>
-          </div>
-        </div>
-        <div class="flex-1 relative min-h-0">
-          <MarketVsBookList
-            :account-id="bookValueAccountId"
-            :transactions="globalInvestmentTransactions"
-            :highlighted-symbol="highlightedSymbol"
-            @open-history="handleOpenHistory"
-          />
-        </div>
-      </div>
-
-      <!-- Portfolio Allocation -->
-      <div class="card p-4 lg:col-span-1 flex flex-col relative h-[350px]">
-        <div class="absolute top-4 right-4 z-20 flex gap-2">
+      <div class="card p-4 flex flex-col lg:col-span-2">
+        <ChartCardHeader title="Book Value of Assets">
           <select
-            v-model="allocationAccountId"
-            class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 outline-none cursor-pointer max-w-[80px] truncate"
+            v-model="bookValueAccountId"
+            class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 outline-none cursor-pointer w-32 truncate"
           >
             <option value="all">
               All Accounts
             </option>
             <option
-              v-for="acc in store.accounts.filter(a => isInvestment(a.id))"
+              v-for="acc in investmentAccounts"
               :key="acc.id"
               :value="acc.id.toString()"
             >
               {{ acc.accountName }}
             </option>
           </select>
-        </div>
-        <div class="flex-1 relative min-h-0">
-          <AssetAllocationChart
-            :account-id="allocationAccountId"
-            @highlight-asset="handleHighlightAsset"
-          />
-        </div>
-      </div>
-    </div>
-
-    <!-- Charts Row 2 -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-      <!-- Portfolio Growth Trend -->
-      <div class="card p-4 flex flex-col h-[350px] lg:col-span-2 xl:col-span-3">
-        <div class="relative flex items-center justify-end mb-4 shrink-0 min-h-[32px]">
-          <!-- Custom Legend (Left) -->
-          <div class="hidden xl:flex flex-row gap-4 absolute left-0">
-            <div class="flex items-center gap-1.5">
-              <div class="w-2.5 h-1.5 rounded-sm bg-[#3b82f6] shrink-0" />
-              <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider">Total Value</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <div class="w-2.5 h-0 border-t-2 border-gray-500 dark:border-gray-400 border-dashed shrink-0" />
-              <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap">Invested Capital</span>
-            </div>
-          </div>
-
-          <h3 class="absolute left-1/2 -translate-x-1/2 font-semibold text-gray-700 dark:text-gray-200 text-sm lg:text-base text-center whitespace-nowrap pointer-events-none hidden sm:block">
-            Portfolio Growth Trend
-          </h3>
-          <h3 class="absolute left-0 font-semibold text-gray-700 dark:text-gray-200 text-sm lg:text-base text-center whitespace-nowrap pointer-events-none block sm:hidden">
-            Portfolio Growth Trend
-          </h3>
-          <div class="z-10 flex gap-2">
-            <select
-              v-model="growthAccountId"
-              class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 outline-none cursor-pointer w-[120px] truncate"
-            >
-              <option value="all">
-                All Accounts
-              </option>
-              <option
-                v-for="acc in store.accounts.filter(a => isInvestment(a.id))"
-                :key="acc.id"
-                :value="acc.id.toString()"
-              >
-                {{ acc.accountName }}
-              </option>
-            </select>
-            <InsightTimeRangeSelector
-              v-model="growthTimeRange"
-              v-model:custom-range="growthCustomDate"
+        </ChartCardHeader>
+        <div class="relative flex-1">
+          <div class="absolute inset-0">
+            <MarketVsBookList
+              :account-id="bookValueAccountId"
+              :transactions="globalInvestmentTransactions"
+              :highlighted-symbol="highlightedSymbol"
+              @open-history="handleOpenHistory"
             />
           </div>
         </div>
-        <div 
-          class="flex-1 relative min-h-0"
-        >
-          <PortfolioGrowthChart
-            :account-id="growthAccountId"
-            :date-range="growthDateRange"
-            :histories="rawHistories"
-            @point-click="handleGrowthClick"
+      </div>
+
+      <!-- Portfolio Allocation -->
+      <div class="card p-4 flex flex-col">
+        <ChartCardHeader title="Portfolio Allocation">
+          <select
+            v-model="allocationAccountId"
+            class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 outline-none cursor-pointer w-32 truncate"
+          >
+            <option value="all">
+              All Accounts
+            </option>
+            <option
+              v-for="acc in investmentAccounts"
+              :key="acc.id"
+              :value="acc.id.toString()"
+            >
+              {{ acc.accountName }}
+            </option>
+          </select>
+        </ChartCardHeader>
+        <div class="relative flex-1">
+          <div class="absolute inset-0">
+            <AssetAllocationChart
+              :account-id="allocationAccountId"
+              @highlight-asset="handleHighlightAsset"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Portfolio Growth Trend -->
+      <div class="card p-4 flex flex-col lg:col-span-2 order-last min-[1680px]:order-none">
+        <ChartCardHeader title="Portfolio Growth Trend">
+          <template #left>
+            <div class="flex flex-wrap gap-x-4">
+              <div class="flex items-center gap-1.5">
+                <div class="w-2.5 h-1.5 rounded-sm bg-[#3b82f6] shrink-0" />
+                <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap">Total Value</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <div class="w-2.5 h-0 border-t-2 border-gray-500 dark:border-gray-400 border-dashed shrink-0" />
+                <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap">Invested Capital</span>
+              </div>
+            </div>
+          </template>
+          <select
+            v-model="growthAccountId"
+            class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 outline-none cursor-pointer w-32 truncate"
+          >
+            <option value="all">
+              All Accounts
+            </option>
+            <option
+              v-for="acc in investmentAccounts"
+              :key="acc.id"
+              :value="acc.id.toString()"
+            >
+              {{ acc.accountName }}
+            </option>
+          </select>
+          <InsightTimeRangeSelector
+            v-model="growthTimeRange"
+            v-model:custom-range="growthCustomDate"
+            compact
           />
+        </ChartCardHeader>
+        <div class="relative flex-1">
+          <div class="absolute inset-0">
+            <PortfolioGrowthChart
+              :account-id="growthAccountId"
+              :date-range="growthDateRange"
+              :histories="rawHistories"
+              @point-click="handleGrowthClick"
+            />
+          </div>
         </div>
       </div>
 
       <!-- Sector Diversification -->
-      <div class="card p-4 flex flex-col h-[350px] lg:col-span-1 xl:col-span-1">
-        <div class="relative flex items-center justify-end mb-4 shrink-0 min-h-[32px]">
-          <div class="z-10 flex gap-2">
-            <select
-              v-model="historyAccountId"
-              class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 outline-none cursor-pointer max-w-[80px] truncate"
+      <div class="card p-4 flex flex-col">
+        <ChartCardHeader title="Sector Diversification">
+          <select
+            v-model="historyAccountId"
+            class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 outline-none cursor-pointer w-32 truncate"
+          >
+            <option value="all">
+              All Accounts
+            </option>
+            <option
+              v-for="acc in investmentAccounts"
+              :key="acc.id"
+              :value="acc.id.toString()"
             >
-              <option value="all">
-                All Accounts
-              </option>
-              <option
-                v-for="acc in store.accounts.filter(a => isInvestment(a.id))"
-                :key="acc.id"
-                :value="acc.id.toString()"
-              >
-                {{ acc.accountName }}
-              </option>
-            </select>
+              {{ acc.accountName }}
+            </option>
+          </select>
+        </ChartCardHeader>
+        <div class="relative flex-1">
+          <div class="absolute inset-0">
+            <SectorDiversificationChart
+              :account-id="historyAccountId"
+              @drill-down="handleSectorDrillDown"
+            />
           </div>
-        </div>
-        <div class="flex-1 relative min-h-0">
-          <SectorDiversificationChart
-            :account-id="historyAccountId"
-            @drill-down="handleSectorDrillDown"
-          />
         </div>
       </div>
     </div>
+
     <!-- Modals -->
     <HistoricalHoldingsModal
       v-if="showHistoricalModal"

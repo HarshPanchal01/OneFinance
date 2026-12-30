@@ -146,10 +146,39 @@ html.dark {
 
   /* Small primary "View all" button used in dashboard card headers. */
   .btn-view-all {
-    @apply inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-lg transition-colors;
+    @apply inline-flex items-center px-2 py-1 text-xs 2xl:px-3 2xl:py-1.5 2xl:text-sm font-medium rounded-lg transition-colors whitespace-nowrap;
     @apply bg-primary-500 text-white hover:bg-primary-600;
     @apply dark:bg-primary-900/40 dark:text-primary-300 dark:hover:bg-primary-900/60;
   }
+}
+
+/* Dashboard cards: extras such as icons and budget limits step aside when the card's
+   own width (not the window's) can't fit them next to the text. */
+.fit-card {
+  container-type: inline-size;
+}
+
+@container (max-width: 290px) {
+  .hide-below-290 {
+    display: none;
+  }
+}
+
+@container (max-width: 340px) {
+  .hide-below-340 {
+    display: none;
+  }
+}
+
+@container (max-width: 440px) {
+  .hide-below-440 {
+    display: none;
+  }
+}
+
+.slim-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(156 163 175 / 0.5) transparent;
 }
 
 /* Brief attention blink for a row navigated-to from another view. */

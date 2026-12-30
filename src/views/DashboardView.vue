@@ -3,13 +3,13 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useFinanceStore } from "@/stores/finance";
 import { useSettingsStore } from "@/stores/settings";
 import { useFormatter } from "@/composables/useFormatter";
-import TransactionItem from "@/components/TransactionItem.vue";
 import TransactionModal from "@/components/TransactionModal.vue";
 import ConfirmationModal from "@/components/ConfirmationModal.vue";
 import { useTransactionActions } from "@/composables/useTransactionActions";
 import InsightTimeRangeSelector from "@/views/insights/components/InsightTimeRangeSelector.vue";
 import DashboardKpiCard from "@/views/dashboard/components/DashboardKpiCard.vue";
 import NetWorthHeroChart from "@/views/dashboard/components/NetWorthHeroChart.vue";
+import RecentTransactionsWidget from "@/views/dashboard/components/RecentTransactionsWidget.vue";
 import SpendingWidget from "@/views/dashboard/components/SpendingWidget.vue";
 import UpcomingBillsWidget from "@/views/dashboard/components/UpcomingBillsWidget.vue";
 import WatchlistWidget from "@/views/dashboard/components/WatchlistWidget.vue";
@@ -199,7 +199,7 @@ void confirmModal;
     <!-- Middle: net-worth hero -->
     <div
       v-if="isVisible('netWorth')"
-      class="card relative overflow-hidden shrink-0 lg:h-72"
+      class="card relative overflow-hidden shrink-0 lg:h-[clamp(12.5rem,27vh,24rem)]"
     >
       <div class="absolute inset-0">
         <NetWorthHeroChart />
@@ -209,7 +209,7 @@ void confirmModal;
         class="absolute inset-0 bg-gradient-to-r from-white via-white/80 to-transparent dark:from-gray-800 dark:via-gray-800/80 dark:to-transparent pointer-events-none"
       />
 
-      <div class="relative z-10 h-full p-6 lg:p-8 flex flex-col">
+      <div class="relative z-10 h-full p-5 [@media(min-height:800px)]:p-8 flex flex-col">
         <p class="text-2xl font-semibold text-gray-600 dark:text-gray-300 min-h-[2rem]">
           {{ typedGreeting }}<span
             v-if="isTyping"
@@ -265,52 +265,14 @@ void confirmModal;
         v-for="widgetId in orderedVisibleDetailIds"
         :key="widgetId"
       >
-        <div
+        <RecentTransactionsWidget
           v-if="widgetId === 'recentTransactions'"
-          class="lg:flex-[1.6] min-w-0 flex min-h-0"
-        >
-          <div class="card p-5 flex flex-col w-full min-h-0">
-            <div class="flex items-center justify-between mb-4 shrink-0">
-              <h2 class="text-base font-semibold text-gray-900 dark:text-white">
-                Recent Transactions
-              </h2>
-              <button
-                class="btn-view-all"
-                @click="emit('navigate', 'transactions')"
-              >
-                View all
-              </button>
-            </div>
-
-            <div class="flex-1 min-h-0 overflow-y-auto -mr-3 pr-3">
-              <div
-                v-if="store.recentTransactions.length === 0"
-                class="h-full flex flex-col items-center justify-center text-gray-500 dark:text-gray-400"
-              >
-                <i class="pi pi-inbox text-4xl text-gray-300 dark:text-gray-600 mb-3" />
-                <p>No transactions yet</p>
-                <p class="text-sm mt-1">
-                  Add your first transaction to get started!
-                </p>
-              </div>
-
-              <div
-                v-else
-                class="space-y-2"
-              >
-                <TransactionItem
-                  v-for="transaction in store.recentTransactions"
-                  :key="transaction.id"
-                  :transaction="transaction"
-                  @edit="openEditModal"
-                  @delete="deleteTransaction"
-                  @edit-account="(id) => emit('request-edit-account', id)"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
+          class="lg:flex-[1.6] min-w-0"
+          @view-all="emit('navigate', 'transactions')"
+          @edit="openEditModal"
+          @delete="deleteTransaction"
+          @edit-account="(id) => emit('request-edit-account', id)"
+        />
         <SpendingWidget
           v-else-if="widgetId === 'spending'"
           class="lg:flex-1 min-w-0"

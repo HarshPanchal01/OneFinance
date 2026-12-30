@@ -53,9 +53,9 @@ function changeText(change: number | null): string {
 </script>
 
 <template>
-  <div class="card p-5 flex flex-col h-full">
+  <div class="card fit-card p-4 2xl:p-5 flex flex-col h-full">
     <div class="flex items-center justify-between mb-4 shrink-0">
-      <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+      <h2 class="text-sm 2xl:text-base whitespace-nowrap font-semibold text-gray-900 dark:text-white">
         Watchlist
       </h2>
       <button
@@ -66,7 +66,7 @@ function changeText(change: number | null): string {
       </button>
     </div>
 
-    <div class="flex-1 min-h-0 overflow-y-auto -mr-3 pr-3">
+    <div class="slim-scroll flex-1 min-h-0 overflow-y-auto -mr-3 pr-3">
       <div
         v-if="watchlist.length === 0"
         class="h-full flex flex-col items-center justify-center py-6 text-gray-500 dark:text-gray-400"

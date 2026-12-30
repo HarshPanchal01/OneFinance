@@ -467,7 +467,7 @@ export const useFinanceStore = defineStore("finance", () => {
 
     try {
       // Fetch Global Data
-      await fetchRecentTransactions(5); // Ensure recent list is up to date
+      await fetchRecentTransactions(); // Ensure recent list is up to date
       await refreshDashboardData(); // Refresh dashboard KPIs / Top Spending
       await fetchTransactions(); // All transactions
       await fetchPeriodSummarySync(); // Global summary
@@ -864,7 +864,7 @@ export const useFinanceStore = defineStore("finance", () => {
     transactions.value = result;
   }
 
-  async function fetchRecentTransactions(limit: number) {
+  async function fetchRecentTransactions(limit = 25) {
     recentTransactions.value = await window.electronAPI.getTransactions(
       null,
       limit
@@ -906,7 +906,7 @@ export const useFinanceStore = defineStore("finance", () => {
 
 
     // Refresh Data
-    await fetchRecentTransactions(5);
+    await fetchRecentTransactions();
     await refreshDashboardData();
 
     // Only update main list if it matches current filter (Global or Specific Period)
@@ -958,7 +958,7 @@ export const useFinanceStore = defineStore("finance", () => {
         }
       }
 
-      await fetchRecentTransactions(5); // Update dashboard list
+      await fetchRecentTransactions(); // Update dashboard list
       await refreshDashboardData();
       await fetchPeriodSummarySync(); // Refresh summary
 
@@ -973,7 +973,7 @@ export const useFinanceStore = defineStore("finance", () => {
     const success = await window.electronAPI.deleteTransaction(id);
     if (success) {
       transactions.value = transactions.value.filter((t) => t.id !== id);
-      await fetchRecentTransactions(5); // Update dashboard list
+      await fetchRecentTransactions(); // Update dashboard list
       await refreshDashboardData();
       await fetchPeriodSummarySync(); // Refresh summary
 
@@ -995,7 +995,7 @@ export const useFinanceStore = defineStore("finance", () => {
       if (success) {
         const idSet = new Set(safeIds);
         transactions.value = transactions.value.filter((t) => !idSet.has(t.id));
-        await fetchRecentTransactions(5); // Update dashboard list
+        await fetchRecentTransactions(); // Update dashboard list
         await refreshDashboardData();
         await fetchPeriodSummarySync(); // Refresh summary
 
@@ -1031,7 +1031,7 @@ export const useFinanceStore = defineStore("finance", () => {
             await searchTransactions(toRaw(transactionFilter.value));
           }
         }
-        await fetchRecentTransactions(5);
+        await fetchRecentTransactions();
         await refreshDashboardData();
         await fetchPeriodSummarySync();
         // Refresh trends
@@ -1059,7 +1059,7 @@ export const useFinanceStore = defineStore("finance", () => {
         if (isSearching.value && transactionFilter.value) {
           await searchTransactions(toRaw(transactionFilter.value));
         }
-        await fetchRecentTransactions(5);
+        await fetchRecentTransactions();
         await refreshDashboardData();
         await fetchPeriodSummarySync();
         // Refresh trends
