@@ -7,7 +7,7 @@ import { useFormatter } from '@/composables/useFormatter';
 import AmountInput from '@/components/AmountInput.vue';
 import { useSettingsStore } from '@/stores/settings';
 import ErrorModal from '@/components/ErrorModal.vue';
-import { tradeCashImpact } from '@/utils';
+import { TRADE_OFFSET_NOTES, tradeCashImpact } from '@/utils';
 
 const props = defineProps<{
   holding: InvestmentHolding | null;
@@ -97,7 +97,7 @@ async function submit() {
       // Undo the trade's cash impact using the rate actually captured on the row
       const offsetAmount = -tradeCashImpact(newTx);
       if (offsetAmount !== 0) {
-        await window.electronAPI.adjustAccountCash(props.holding.accountId, offsetAmount, "Historical Transaction Adjustment");
+        await window.electronAPI.adjustAccountCash(props.holding.accountId, offsetAmount, TRADE_OFFSET_NOTES.trade);
         await store.fetchAccounts();
       }
     }

@@ -608,6 +608,12 @@ export function tradeCashImpact(tx: Pick<InvestmentTransaction, "type" | "quanti
   return (tx.quantity * tx.price - tx.fees) * rate;
 }
 
+// Notes on the cash offsets the app writes itself for trades that shouldn't affect cash.
+export const TRADE_OFFSET_NOTES = {
+  newHolding: "Historical Book Value Addition",
+  trade: "Historical Transaction Adjustment",
+};
+
 // Cash a dividend added to the account in USER currency (amount is native,
 // converted at the captured pay-date fxRate; null = 1). Always an inflow.
 export function dividendCashImpact(d: Pick<InvestmentDividend, "amount" | "fxRate">): number {

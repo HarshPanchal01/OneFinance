@@ -154,6 +154,20 @@ export interface InvestmentDividend {
   source: 'auto' | 'manual';
 }
 
+// A dividend Yahoo lists for a day the holding was owned, with no matching record.
+export interface MissedDividend {
+  holdingId: number;
+  accountId: number;
+  symbol: string;
+  date: string;
+  perShare: number;
+  amount: number;            // native
+  currency: string | null;
+  fxRate: number | null;
+  // An entry that may already account for it, so adding it could count it twice
+  overlap: { kind: 'dividend' | 'cash'; date: string } | null;
+}
+
 export interface InvestmentHistory {
   id: number;
   accountId: number;

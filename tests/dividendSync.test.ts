@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { syncDividends } from "../electron/dividendSync";
+import { findMissedDividends, syncDividends } from "../electron/dividendSync";
+import { TRADE_OFFSET_NOTES } from "@/utils";
 import type { InvestmentDividend, InvestmentHolding, InvestmentTransaction } from "@/types";
 
 const state = vi.hoisted(() => ({
   holdings: [] as any[],
   trades: [] as any[],
   dividends: [] as any[],
+  adjustments: [] as any[],
   yahooEvents: [] as { date: string; perShare: number }[],
   fetch: vi.fn(),
 }));
@@ -14,6 +16,7 @@ vi.mock("../electron/db", () => ({
   getInvestmentHoldings: () => structuredClone(state.holdings),
   getAllInvestmentTransactions: () => state.trades,
   getInvestmentDividends: () => [...state.dividends],
+  getInvestmentAdjustments: () => state.adjustments,
   createInvestmentDividend: (d: Omit<InvestmentDividend, "id">) => {
     const row = { id: state.dividends.length + 1, ...d };
     state.dividends.push(row);
@@ -52,6 +55,7 @@ beforeEach(() => {
   state.holdings = [holding()];
   state.trades = [buy()];
   state.dividends = [];
+  state.adjustments = [];
   state.yahooEvents = [{ date: "2026-12-01", perShare: 0.5 }];
   state.fetch.mockReset().mockImplementation(yahoo);
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -127,5 +131,70 @@ describe("syncDividends", () => {
     expect(captured()).toEqual(["2026-12-01"]);
     await openAppAt("2026-12-11T10:00:00-05:00");
     expect(state.fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("findMissedDividends", () => {
+  const check = (instant = "2026-12-30T10:00:00-05:00") => {
+    vi.setSystemTime(new Date(instant));
+    return findMissedDividends("CAD");
+  };
+
+  it("finds what the old daily sync skipped, and saves nothing", async () => {
+    state.holdings = [holding({ divSyncedThrough: "2026-12-30" })];
+    const { missed } = await check();
+    expect(missed).toEqual([{
+      holdingId: 1, accountId: 7, symbol: "KO", date: "2026-12-01",
+      perShare: 0.5, amount: 5, currency: "USD", fxRate: 1.4, overlap: null,
+    }]);
+    expect(state.dividends).toEqual([]);
+    expect(state.holdings[0].divSyncedThrough).toBe("2026-12-30");
+  });
+
+  it("leaves out dividends already recorded, automatically or by hand", async () => {
+    state.yahooEvents.push({ date: "2026-12-15", perShare: 0.5 });
+    state.dividends = [
+      { holdingId: 1, date: "2026-12-01", source: "auto" },
+      { holdingId: 1, date: "2026-12-15", source: "manual" },
+    ];
+    expect((await check()).missed).toEqual([]);
+  });
+
+  it("flags a hand-entered dividend dated when it was paid", async () => {
+    state.dividends = [{ holdingId: 1, date: "2026-12-15", source: "manual" }];
+    expect((await check()).missed[0].overlap).toEqual({ kind: "dividend", date: "2026-12-15" });
+  });
+
+  it("flags a later cash adjustment in the same account only", async () => {
+    state.adjustments = [
+      { accountId: 7, date: "2026-11-20" },
+      { accountId: 8, date: "2026-12-05" },
+    ];
+    expect((await check()).missed[0].overlap).toBeNull();
+    // Written by the app when a trade is logged without affecting cash
+    state.adjustments.push({ accountId: 7, date: "2026-12-10", notes: TRADE_OFFSET_NOTES.trade });
+    expect((await check()).missed[0].overlap).toBeNull();
+    state.adjustments.push({ accountId: 7, date: "2026-12-20" });
+    expect((await check()).missed[0].overlap).toEqual({ kind: "cash", date: "2026-12-20" });
+  });
+
+  it("sizes each payout by the shares held that day and skips days with none", async () => {
+    state.holdings = [holding({ quantity: 0 }), holding({ id: 2, accountId: 8, quantity: 4 })];
+    state.trades = [
+      buy(), buy({ id: 2, date: "2026-11-25", type: "sell", quantity: 10 }),
+      buy({ id: 3, holdingId: 2, date: "2026-11-25", quantity: 4 }),
+    ];
+    const { missed } = await check();
+    expect(missed.map(m => [m.holdingId, m.amount])).toEqual([[2, 2]]);
+    expect(state.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not offer today's dividend, which the daily sync will pick up", async () => {
+    expect((await check("2026-12-01T15:00:00-05:00")).missed).toEqual([]);
+  });
+
+  it("reports symbols it could not check instead of implying they are fine", async () => {
+    state.fetch.mockRejectedValue(new Error("offline"));
+    expect(await check()).toEqual({ missed: [], failedSymbols: ["KO"] });
   });
 });

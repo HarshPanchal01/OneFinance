@@ -141,6 +141,24 @@ describe("finance store", () => {
     expect(rows?.map(r => r.date)).toEqual(["2026-12-30"]);
   });
 
+  it("recalculates history from the earliest missed dividend that was added", async () => {
+    stubApi({
+      getGlobalInvestmentHistory: [{ id: 1, accountId: 1, date: "2026-12-30", totalValue: 1 }],
+      createInvestmentDividend: { id: 1 },
+    });
+    vi.useFakeTimers({ now: new Date("2026-12-30T21:00:00-05:00"), toFake: ["Date"] });
+    const store = useFinanceStore();
+    await store.fetchAccountTypes();
+    await store.fetchInvestmentHoldings();
+    const row = { holdingId: 5, accountId: 1, symbol: "KO", perShare: 0.5, amount: 5, currency: "USD", fxRate: 1, overlap: null };
+    await store.addMissedDividends([{ ...row, date: "2026-12-29" }, { ...row, date: "2026-12-28" }]);
+    expect(api.createInvestmentDividend.mock.calls[0][0]).toEqual({
+      holdingId: 5, date: "2026-12-29", perShare: 0.5, amount: 5, currency: "USD", fxRate: 1, source: "auto",
+    });
+    const saved = api.bulkUpsertInvestmentHistory.mock.calls[0][1] as { date: string }[];
+    expect(saved.map(r => r.date)).toEqual(["2026-12-28", "2026-12-29", "2026-12-30"]);
+  });
+
   it("uses the previous close when history starts on a day the market was closed", async () => {
     const closes = [{ date: "2026-12-24", close: 90 }, { date: "2026-12-28", close: 92 }];
     stubApi({

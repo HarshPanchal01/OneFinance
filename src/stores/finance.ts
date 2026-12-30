@@ -22,6 +22,7 @@ import type {
   InvestmentTransaction,
   InvestmentDividend,
   InvestmentHistory,
+  MissedDividend,
   PriceAlert,
 } from "@/types";
 
@@ -1248,7 +1249,23 @@ export const useFinanceStore = defineStore("finance", () => {
     investmentDividends.value.reduce((sum, d) => sum + dividendCashImpact(d), 0)
   );
 
-  async function refreshInvestmentPrices(options?: { rebuildHistory?: boolean }) {
+  function findMissedDividends() {
+    return window.electronAPI.findMissedDividends(settingsStore.currency);
+  }
+
+  // Saves the chosen rows, then recalculates each account's history from its
+  // earliest one so past portfolio values include the extra cash.
+  async function addMissedDividends(rows: MissedDividend[]) {
+    const backfillFrom: Record<number, string> = {};
+    for (const { holdingId, accountId, date, perShare, amount, currency, fxRate } of rows) {
+      await window.electronAPI.createInvestmentDividend({ holdingId, date, perShare, amount, currency, fxRate, source: 'auto' });
+      if (!backfillFrom[accountId] || date < backfillFrom[accountId]) backfillFrom[accountId] = date;
+    }
+    await fetchAccounts();
+    await refreshInvestmentPrices({ backfillFrom });
+  }
+
+  async function refreshInvestmentPrices(options?: { rebuildHistory?: boolean; backfillFrom?: Record<number, string> }) {
     if (investmentHoldings.value.length === 0) return;
 
     // Self-heal stored trade fxRates before anything reads them (the backfill
@@ -1263,10 +1280,13 @@ export const useFinanceStore = defineStore("finance", () => {
     // Auto-capture dividends before balances/backfill read them (once per
     // symbol per day inside Main). Newly inserted dates can predate existing
     // history — extend each account's backfill window back to them.
-    let dividendBackfillStart: Record<number, string> = {};
+    const dividendBackfillStart: Record<number, string> = { ...options?.backfillFrom };
     try {
       const divSync = await window.electronAPI.syncDividends(settingsStore.currency);
-      dividendBackfillStart = divSync.earliestByAccount;
+      for (const [id, date] of Object.entries(divSync.earliestByAccount)) {
+        const start = dividendBackfillStart[Number(id)];
+        if (!start || date < start) dividendBackfillStart[Number(id)] = date;
+      }
     } catch (e) {
       console.error("[Store] Dividend sync failed:", e);
     }
@@ -2260,6 +2280,8 @@ export const useFinanceStore = defineStore("finance", () => {
     editInvestmentDividend,
     removeInvestmentDividend,
     refreshInvestmentPrices,
+    findMissedDividends,
+    addMissedDividends,
     addTransaction,
     editTransaction,
     removeTransaction,
