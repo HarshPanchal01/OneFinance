@@ -76,15 +76,15 @@ Recurring transactions (weekly, bi-weekly, monthly, yearly) post themselves auto
 
 ### Investments
 
-Track portfolios of stocks, ETFs, mutual funds, and crypto with live quotes. Holdings quote in their native currency and convert automatically to yours, including trade-date exchange rates for accurate cost basis. Dividends are captured automatically from market data (or entered manually) and credited to your cash. Per-holding price alerts notify you when a position moves past your daily, weekly, or monthly threshold. Performance is measured with the Modified Dietz method so deposits and withdrawals don't distort returns.
+Track portfolios of stocks, ETFs, mutual funds, and crypto with live quotes. Holdings quote in their native currency and convert automatically to yours, including trade-date exchange rates for accurate cost basis. Dividends are captured automatically from market data (or entered manually) and credited to your cash, and a one-click check finds any that were never recorded. Per-holding price alerts notify you when a position moves past your daily, weekly, or monthly threshold. Performance is measured with the Modified Dietz method so deposits and withdrawals don't distort returns.
 
 ![Investments view](assets/screenshots/investments_view.png)
 
 ### Insights
 
-Visualize where your money goes: cash-flow and net-worth trends, expense breakdowns by category, and a GitHub-style spending calendar heatmap that makes heavy-spend days obvious at a glance. A separate Investment Performance view benchmarks your portfolio over any period. Every chart clicks through to the matching filtered transactions.
+Visualize where your money goes: cash-flow and net-worth trends, expense breakdowns by category, and a GitHub-style spending calendar heatmap that makes heavy-spend days obvious at a glance. A separate Portfolio Insights view shows your return over any period, your allocation by asset and sector, and the book value of every holding. Click a category, bar, or day to see the transactions behind it.
 
-![Spending Insights with calendar heatmap](assets/screenshots/spending_insights.png)
+![General Insights with calendar heatmap](assets/screenshots/spending_insights.png)
 
 ![Portfolio Insights](assets/screenshots/portfolio_insights.png)
 
@@ -102,7 +102,7 @@ Teach OneFinance your merchants once: "title contains *X* → category *Y*" rule
 
 ### Security
 
-Your database is encrypted at rest with **SQLCipher**, keyed by a master password that never touches disk. The app locks automatically after a configurable idle period, on OS sleep/screen lock, or instantly with `Ctrl+Shift+L`. An optional stay-unlocked policy (15 minutes up to 1 week) stores the key in your **operating system's keychain** — never in plaintext — so you can skip re-typing on trusted machines. There is deliberately no password recovery: nobody, including us, can read your data without the password.
+Your database is encrypted at rest with **SQLCipher**, keyed by a master password that never touches disk. The app locks automatically after a configurable idle period, on OS sleep/screen lock, or instantly with `Ctrl+Shift+L`. An optional stay-unlocked policy (15 minutes up to 1 week) stores the key in your **operating system's keychain** — never in plaintext — so you can skip re-typing on trusted machines; locking the app clears it. There is deliberately no password recovery: nobody, including us, can read your data without the password.
 
 ![Master password unlock screen](assets/screenshots/unlock_screen.png)
 
