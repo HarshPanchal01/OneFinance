@@ -110,7 +110,7 @@ Your database is encrypted at rest with **SQLCipher**, keyed by a master passwor
 
 Automatic daily or weekly backups to a folder you choose, plus one-click manual backups — all encrypted with your master password (AES-256-GCM), with automatic rotation of old backup files. Export and import round-trip your complete dataset, and pre-2.0 plaintext exports still import for a smooth upgrade path.
 
-![Backup and security settings](assets/screenshots/backup_settings.png)
+![Data management and backup settings](assets/screenshots/backup_settings.png)
 
 ### Localization
 

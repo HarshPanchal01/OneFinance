@@ -13,7 +13,7 @@ Branch `release/2.1.0`, PR #231. No changes to the schema, encryption, auth or b
 - [x] Rename "YTD" to "Last 12 Months" and show exactly 12
 - [x] Keep the original dates of cash adjustments on import
 - [x] Make the layout use the space on large and small windows
-- [ ] Bring the docs in line with the code, and retake the README screenshots
+- [x] Bring the docs in line with the code, and retake the README screenshots
 - [ ] Release
 
 ## v2.2.0: security and platform updates
