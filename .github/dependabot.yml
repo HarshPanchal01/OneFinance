@@ -9,7 +9,16 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
-    
+    # One weekly PR for everything small, so the limit above is never used up.
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    # Majors are planned releases (see ROADMAP.md, v2.2.0 and v2.3.0).
+    # Remove this once v2.3.0 ships.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
   # Maintain GitHub Actions in .github/workflows
   - package-ecosystem: "github-actions"
     directory: "/"
