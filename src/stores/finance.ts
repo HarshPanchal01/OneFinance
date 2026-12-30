@@ -1445,8 +1445,8 @@ export const useFinanceStore = defineStore("finance", () => {
          const priceMap = new Map<string, {date: string, close: number}[]>();
          
          for (const sym of uniqueSymbols) {
-            // Only fetch from the oldestRequiredDate
-            const history = await window.electronAPI.getHistoricalPrices(sym, oldestRequiredDate, today);
+            // Start a week early so a first day on a closed market still has a prior close
+            const history = await window.electronAPI.getHistoricalPrices(sym, addDaysIso(oldestRequiredDate, -7), today);
             history.sort((a, b) => a.date.localeCompare(b.date));
             priceMap.set(sym, history);
          }

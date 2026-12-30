@@ -141,6 +141,17 @@ describe("finance store", () => {
     expect(rows?.map(r => r.date)).toEqual(["2026-12-30"]);
   });
 
+  it("uses the previous close when history starts on a day the market was closed", async () => {
+    const closes = [{ date: "2026-12-24", close: 90 }, { date: "2026-12-28", close: 92 }];
+    stubApi({
+      getGlobalInvestmentHistory: [{ id: 1, accountId: 1, date: "2026-12-25", totalValue: 1 }],
+      getAllInvestmentTransactions: [{ id: 1, holdingId: 5, date: "2026-12-01", type: "buy", quantity: 10, price: 90, fees: 0, fxRate: 1 }],
+    });
+    api.getHistoricalPrices.mockImplementation(async (_symbol: string, from: string) => closes.filter(c => c.date >= from));
+    const rows = await refreshAt("2026-12-28T21:00:00-05:00");
+    expect(rows?.[0]).toEqual({ date: "2026-12-25", totalValue: 1000 });
+  });
+
   it("stamps price alerts with the local day, so each fires once per day", async () => {
     stubApi({
       getInvestmentHoldings: [{ id: 5, accountId: 1, symbol: "KO", quantity: 10, lastPrice: 95, currency: "USD", sectorWeightings: "{}", alertDailyPct: 1 }],
