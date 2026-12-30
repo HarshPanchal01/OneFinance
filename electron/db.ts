@@ -2307,8 +2307,8 @@ export function createInvestmentHistoryEntry(accountId: number, totalValue: numb
   }
 }
 
-export function adjustAccountCash(accountId: number, amount: number, notes: string): any {
-  const today = toIsoDateString(new Date());
+// `date` is only passed by an import, which keeps each adjustment's original day.
+export function adjustAccountCash(accountId: number, amount: number, notes: string, date = toIsoDateString(new Date())): any {
   const type = amount >= 0 ? 'income' : 'expense';
 
   const stmt = db.prepare(`
@@ -2318,7 +2318,7 @@ export function adjustAccountCash(accountId: number, amount: number, notes: stri
 
   const result = stmt.run(
     accountId,
-    today,
+    date,
     Math.abs(amount),
     type,
     notes

@@ -50,6 +50,12 @@ describe("database dates at 9pm in Toronto", () => {
     expect(insert?.args).toEqual([1, "2026-12-30", 25, "income", "Broker correction"]);
   });
 
+  it("keeps the original date of an imported cash adjustment", () => {
+    adjustAccountCash(1, -40, "Fee", "2025-03-09");
+    const insert = statements.find(s => s.sql.includes("INSERT INTO investment_adjustments"));
+    expect(insert?.args).toEqual([1, "2025-03-09", 40, "expense", "Fee"]);
+  });
+
   it("ends an open-ended search at today", () => {
     searchTransactions({ fromDate: "2026-12-01" });
     expect(statements[0].args).toEqual(["2026-12-01", "2026-12-30"]);

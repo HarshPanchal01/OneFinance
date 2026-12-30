@@ -2072,7 +2072,8 @@ export const useFinanceStore = defineStore("finance", () => {
         await window.electronAPI.adjustAccountCash(
           mappedAccountId,
           adj.type === 'expense' ? -adj.amount : adj.amount,
-          adj.notes
+          adj.notes,
+          adj.date
         );
       }
 

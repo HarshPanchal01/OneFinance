@@ -56,8 +56,8 @@ const electronAPI = {
   findMissedDividends: (userCurrency: string): Promise<{ missed: MissedDividend[]; failedSymbols: string[] }> =>
     ipcRenderer.invoke("investments:findMissedDividends", userCurrency),
 
-  adjustAccountCash: (accountId: number, amount: number, notes: string): Promise<any> =>
-    ipcRenderer.invoke("db:adjustAccountCash", accountId, amount, notes),
+  adjustAccountCash: (accountId: number, amount: number, notes: string, date?: string): Promise<any> =>
+    ipcRenderer.invoke("db:adjustAccountCash", accountId, amount, notes, date),
 
   getInvestmentHistory: (accountId: number): Promise<InvestmentHistory[]> =>
     ipcRenderer.invoke("db:getInvestmentHistory", accountId),

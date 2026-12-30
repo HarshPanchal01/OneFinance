@@ -428,8 +428,8 @@ export function registerIpcHandlers(): void {
     return createInvestmentTransaction(data);
   });
 
-  ipcMain.handle("db:adjustAccountCash", async (_event, accountId: number, amount: number, notes: string) => {
-    return adjustAccountCash(accountId, amount, notes);
+  ipcMain.handle("db:adjustAccountCash", async (_event, accountId: number, amount: number, notes: string, date?: string) => {
+    return adjustAccountCash(accountId, amount, notes, date);
   });
 
   ipcMain.handle("db:getInvestmentHistory", async (_event, accountId: number) => {
