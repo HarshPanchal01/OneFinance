@@ -108,7 +108,7 @@ export interface InvestmentHolding {
   alertDailyNotified?: string | null;
   alertWeeklyNotified?: string | null;
   alertMonthlyNotified?: string | null;
-  // Last date dividend auto-sync ran for this holding (once-per-day guard)
+  // Last day dividend auto-sync has checked for this holding (always a finished day)
   divSyncedThrough?: string | null;
 }
 
