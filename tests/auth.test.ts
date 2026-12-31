@@ -13,7 +13,7 @@ const { userData, handlers, sent, keyring, driver } = vi.hoisted(() => {
     sent: [] as { channel: string; message: unknown }[],
     keyring: { available: true },
     // Set to make the matching database call fail, given the file and the statement.
-    driver: { failOn: null as ((file: string, sql: string) => string | false | undefined) | null },
+    driver: { failOn: null as ((file: string, sql: string) => string | false | undefined) | null, quickCheck: "ok" },
   };
 });
 
@@ -73,7 +73,7 @@ vi.mock("node:module", async (original) => {
     }
     pragma(sql: string) {
       this.fail(sql);
-      if (sql === "quick_check") { this.read(); return "ok"; }
+      if (sql === "quick_check") { this.read(); return driver.quickCheck; }
       if (sql === "journal_mode = DELETE") return "delete";
       if (sql === "page_count") return fs.statSync(this.file).size;
       if (sql === "page_size") return 1;
@@ -128,6 +128,7 @@ beforeEach(() => {
   sent.length = 0;
   keyring.available = true;
   driver.failOn = null;
+  driver.quickCheck = "ok";
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -300,6 +301,29 @@ describe("changing the password", () => {
     expect(databaseFiles()).toEqual(["one-finance.db"]);
     expect(isUnlocked()).toBe(true);
     expect(getSessionPassword()).toBe("old password");
+  });
+
+  it("changes nothing when the copy turns out damaged", async () => {
+    driver.quickCheck = "row 3 missing from index";
+    expect((await call("auth:changePassword", "old password", "new password")).error).toContain("was not changed");
+    expect(getSessionPassword()).toBe("old password");
+  });
+
+  it("frees the space of the copy before opening the original again", async () => {
+    driver.failOn = (file, sql) =>
+      (sql.startsWith("rekey=") || (file === "one-finance.db" && fs.existsSync(`${dbFile}.rekey`))) && "SQLITE_FULL";
+    expect((await call("auth:changePassword", "old password", "new password")).success).toBe(false);
+    expect(isUnlocked()).toBe(true);
+  });
+
+  it("locks instead of starting an empty database when the original disappears", async () => {
+    vi.spyOn(fs, "copyFileSync").mockImplementation(() => {
+      fs.rmSync(dbFile);
+      throw new Error("ENOENT");
+    });
+    expect((await call("auth:changePassword", "old password", "new password")).success).toBe(false);
+    expect(isUnlocked()).toBe(false);
+    expect(databaseFiles()).toEqual([]);
   });
 
   // Such as by antivirus software. SQLite would open either one as a new, empty database.
