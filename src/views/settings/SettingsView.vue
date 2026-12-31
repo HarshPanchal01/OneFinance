@@ -16,13 +16,13 @@ import lockupMacDark from "@/assets/onefinance_lockup_mac_dark.png";
 import lockupMacLight from "@/assets/onefinance_lockup_mac_light.png";
 import lockupWinDark from "@/assets/onefinance_lockup_win_dark.png";
 import lockupWinLight from "@/assets/onefinance_lockup_win_light.png";
+import { version as appVersion } from "@/../package.json";
 
 const backupFrequencyOptions = [
   { label: 'Daily', value: 'daily' },
   { label: 'Weekly', value: 'weekly' },
 ];
 
-const appVersion = "2.0.0";
 const isWindows = ref(false);
 const dbPath = ref("");
 const confirmModal = ref<InstanceType<typeof ConfirmationModal>>();
