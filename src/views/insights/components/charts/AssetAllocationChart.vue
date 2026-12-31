@@ -15,7 +15,7 @@ const emit = defineEmits<{
 const store = useFinanceStore();
 
 const topAssets = computed(() => {
-  const holdings = store.investmentHoldings.filter(h => 
+  const holdings = store.investmentHoldings.filter(h =>
     props.accountId === 'all' || h.accountId === parseInt(props.accountId)
   );
 
@@ -142,19 +142,19 @@ const chartOptions = {
 </script>
 
 <template>
-  <div
-    v-if="topAssets.length === 0"
-    class="h-full w-full flex items-center justify-center"
-  >
-    <i class="pi pi-chart-pie text-3xl text-gray-300 dark:text-gray-600" />
-  </div>
   <PieWithLegend
-    v-else
+    title="Portfolio Allocation"
     type="doughnut"
     :items="legendItems"
     :total="totalValue"
     :data="chartData"
     :options="chartOptions"
     @select="(label) => emit('highlight-asset', label, props.accountId)"
-  />
+  >
+    <template #empty>
+      <div class="h-full flex items-center justify-center">
+        <i class="pi pi-chart-pie text-3xl text-gray-300 dark:text-gray-600" />
+      </div>
+    </template>
+  </PieWithLegend>
 </template>

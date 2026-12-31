@@ -106,6 +106,7 @@ const categoryOptions = computed(() => ({
 
 <template>
   <PieWithLegend
+    title="Expense Breakdown"
     type="pie"
     :items="legendItems"
     :total="totalExpenses"

@@ -120,7 +120,26 @@ function createWindow() {
     : pathToFileURL(path.join(RENDERER_DIST, "index.html")).href;
   restrictNavigation(win.webContents, appUrl);
   restrictFiles(win.webContents.session, RENDERER_DIST);
+  win.webContents.on('dom-ready', () => {
+    windowZoom = null;
+    updateZoom();
+  });
+  win.on('resize', updateZoom);
   win.loadURL(appUrl);
+}
+
+// Everything is 10% larger in a large window, such as a maximized one at 2560x1440. From this
+// width on, the enlarged page is still 2200px wide, which the widest layouts need.
+const LARGE_WINDOW_WIDTH = 2420;
+let windowZoom: number | null = null;
+
+function updateZoom() {
+  if (!win) return;
+  const zoom = win.getContentSize()[0] >= LARGE_WINDOW_WIDTH ? 1.1 : 1;
+  // Resizing within the same range keeps a zoom chosen in the macOS menu.
+  if (zoom === windowZoom) return;
+  windowZoom = zoom;
+  win.webContents.setZoomFactor(zoom);
 }
 
 // Since Electron 43, file dialogs open in Downloads unless they are given a folder.

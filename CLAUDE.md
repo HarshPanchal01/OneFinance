@@ -122,7 +122,7 @@ The page can reach all data through `electronAPI`, so nothing but the app may ru
 ## Development
 
 ### Window Constraints
-Minimum window size: **1280×720**. Launches maximized by default (`electron/main.ts`). Check layout changes at 1280×720, 1920×1080 and 2560×1440. The sidebar takes 256px, so Tailwind's window breakpoints fire earlier than the content width suggests. The insights views add their own at 1680px and 2200px, and the dashboard cards use container queries.
+Minimum window size: **1280×720**. Launches maximized by default (`electron/main.ts`). From 2420px wide, `updateZoom` makes everything 10% larger, so a page in a 2560px window is 2327px wide. Check layout changes at 1280×720, 1920×1080 and 2560×1440. The sidebar takes 256px, so Tailwind's window breakpoints fire earlier than the content width suggests. The insights views add their own at 1680px and 2200px, and the dashboard cards use container queries.
 
 ### Commands
 
@@ -175,7 +175,7 @@ The project is **CommonJS** — `package.json` has **no `"type": "module"`**, an
 - **Interactivity:** Chart clicks (slices, bars) should navigate to Transactions view with filters pre-applied via the store.
 - **View files** (e.g., `DashboardView.vue`) only import and place chart components — no chart config or data transformation logic inside views.
 - **Dashboard exception:** the net-worth hero (`NetWorthHeroChart.vue`) goes through `AppChart`, but the dashboard's tiny KPI **sparklines** (in `DashboardKpiCard.vue`) and the Spending-widget progress bars are intentionally hand-rolled (inline SVG / CSS), not `AppChart`, to avoid a Chart.js instance per micro-visualization.
-- **Pie and doughnut charts:** use `PieWithLegend.vue`, which sizes the chart and its legend to the card. **Chart card headers** use `ChartCardHeader.vue` (left slot, centered title, controls).
+- **Pie and doughnut charts:** use `PieWithLegend.vue`, which sizes the chart and its legend to the card and shows the title above the circle. The card puts its dropdown in the top right corner, on the same row. **Other chart cards** use `ChartCardHeader.vue` (left slot, centered title, controls).
 - **Sizing:** chart rows share the spare window height (`flex-auto` + a minimum height) instead of a fixed `h-[…]`. Put the chart in `relative flex-1` > `absolute inset-0`, or the canvas stops the card from shrinking again.
 - **Heatmap exception:** the insights **Spending Calendar** (`SpendingHeatmapChart.vue`) is a hand-rolled Tailwind grid, not `AppChart` — Chart.js has no calendar-heatmap type (issue #150). See `INSIGHTS_CONTEXT.md` for its details.
 

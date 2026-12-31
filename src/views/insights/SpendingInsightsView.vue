@@ -252,14 +252,14 @@ const availableYears = computed(() => {
     <!-- Side by side only from 1680px: a year of calendar cells needs about 870px. -->
     <div class="flex-auto shrink-0 grid grid-cols-1 min-[1680px]:grid-cols-3 min-[2200px]:grid-cols-7 gap-4">
       <!-- Expense Breakdown -->
-      <div class="card p-4 flex flex-col min-h-[338px] min-[2200px]:col-span-2">
-        <ChartCardHeader title="Expense Breakdown">
+      <div class="card relative p-4 flex flex-col min-h-[338px] min-[2200px]:col-span-2">
+        <div class="absolute top-4 right-4 z-10 h-8 flex items-center">
           <InsightTimeRangeSelector
             v-model:model-value="expenseBreakdownTimeRange"
             v-model:custom-range="expenseBreakdownCustomDate"
             compact
           />
-        </ChartCardHeader>
+        </div>
         <div class="relative flex-1">
           <div class="absolute inset-0">
             <ExpenseBreakdownChart
