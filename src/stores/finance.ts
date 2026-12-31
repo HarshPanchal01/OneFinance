@@ -1082,8 +1082,9 @@ export const useFinanceStore = defineStore("finance", () => {
   // ACTIONS - Investments
   // ============================================
 
-  async function fetchInvestmentHoldings(accountId?: number) {
-    investmentHoldings.value = await window.electronAPI.getInvestmentHoldings(accountId);
+  // Always every account's holdings: balances, price refreshes and exports read this list.
+  async function fetchInvestmentHoldings() {
+    investmentHoldings.value = await window.electronAPI.getInvestmentHoldings();
   }
 
   async function fetchInvestmentTransactions(holdingId: number) {
@@ -1121,7 +1122,7 @@ export const useFinanceStore = defineStore("finance", () => {
         sectorWeightings: profile
     });
     if (newHolding) {
-      await fetchInvestmentHoldings(data.accountId);
+      await fetchInvestmentHoldings();
     }
     return newHolding;
   }
@@ -1146,17 +1147,12 @@ export const useFinanceStore = defineStore("finance", () => {
     return success;
   }
 
-  async function addInvestmentTransaction(
-    data: Omit<InvestmentTransaction, 'id'>,
-    options?: { captureFx?: boolean }
-  ) {
+  async function addInvestmentTransaction(data: Omit<InvestmentTransaction, 'id'>) {
     // Stamp the trade with its native currency + trade-date FX rate (captured once,
     // persisted on the row — frugality rule) so cost basis and cash impact convert
     // like broker statements. Callers may pass `currency` (e.g. AddHoldingModal's
-    // fresh quote currency, which can be newer than the holding row's); import
-    // passes { captureFx: false } to round-trip stored values as-is (legacy rows
-    // stay null = user currency, rate 1).
-    if (options?.captureFx !== false && data.fxRate == null) {
+    // fresh quote currency, which can be newer than the holding row's).
+    if (data.fxRate == null) {
       const currency = data.currency
         ?? investmentHoldings.value.find(h => h.id === data.holdingId)?.currency
         ?? null;
@@ -1185,14 +1181,10 @@ export const useFinanceStore = defineStore("finance", () => {
 
     const newTx = await window.electronAPI.createInvestmentTransaction(data);
     if (newTx) {
-      // Find the holding to know which account to refresh
-      const holding = investmentHoldings.value.find(h => h.id === data.holdingId);
-      if (holding) {
-        await fetchInvestmentHoldings(holding.accountId);
-        await fetchInvestmentTransactions(data.holdingId);
-        // Also refresh accounts because investment balance might change
-        await fetchAccounts();
-      }
+      await fetchInvestmentHoldings();
+      await fetchInvestmentTransactions(data.holdingId);
+      // Also refresh accounts because investment balance might change
+      await fetchAccounts();
     }
     return newTx;
   }
@@ -1706,6 +1698,7 @@ export const useFinanceStore = defineStore("finance", () => {
     const accountIdMap = new Map<number, number>();
     const recurringIdMap = new Map<number, number>();
     const holdingIdMap = new Map<number, number>();
+    let success = true;
 
     try {
       for (const accountType of importAccountTypes){
@@ -1991,9 +1984,9 @@ export const useFinanceStore = defineStore("finance", () => {
           throw new Error("Holding id mapping not found for investment transaction id: " + tx.id);
         }
 
-        // currency/fxRate round-trip as stored (legacy rows stay null = user
-        // currency); the post-import recompute below re-targets them
-        await addInvestmentTransaction({
+        // Saved directly, so currency/fxRate round-trip as stored (legacy rows stay
+        // null = user currency); the post-import recompute below re-targets them
+        await window.electronAPI.createInvestmentTransaction({
           holdingId: mappedHoldingId,
           date: tx.date,
           type: tx.type,
@@ -2002,7 +1995,7 @@ export const useFinanceStore = defineStore("finance", () => {
           fees: tx.fees,
           currency: tx.currency ?? null,
           fxRate: tx.fxRate ?? null
-        }, { captureFx: false });
+        });
       }
 
       // Reset holding quantities to their exported values since adding transactions artificially inflates them
@@ -2171,10 +2164,18 @@ export const useFinanceStore = defineStore("finance", () => {
     }
    catch (error) {
       console.log(error);
-      return false;
+      success = false;
     }
 
-    return true;
+    // Most rows were saved directly, and a failed import can still have added some.
+    try {
+      await fetchInvestmentHoldings();
+      await fetchAccounts();
+    } catch (e) {
+      console.error("[Store] Failed to reload holdings after the import:", e);
+    }
+
+    return success;
   }
 
   async function deleteAllDataFromTables(){

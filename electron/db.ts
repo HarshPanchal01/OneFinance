@@ -1960,16 +1960,8 @@ export function toggleRecurringTransactionActive(id: number, isActive: boolean):
 // INVESTMENT FUNCTIONS
 // ============================================
 
-export function getInvestmentHoldings(accountId?: number): InvestmentHolding[] {
-  let query = "SELECT * FROM investment_holdings";
-  const params: any[] = [];
-  
-  if (accountId) {
-    query += " WHERE accountId = ?";
-    params.push(accountId);
-  }
-  
-  return db.prepare(query).all(...params) as InvestmentHolding[];
+export function getInvestmentHoldings(): InvestmentHolding[] {
+  return db.prepare("SELECT * FROM investment_holdings").all() as InvestmentHolding[];
 }
 
 export function createInvestmentHolding(data: Omit<InvestmentHolding, 'id'>): InvestmentHolding {

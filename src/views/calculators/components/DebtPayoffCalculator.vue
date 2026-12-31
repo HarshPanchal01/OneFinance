@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue';
 import { useSettingsStore } from '@/stores/settings';
 import { useFormatter } from '@/composables/useFormatter';
-import { simulateDebtPayoff, type SimDebt } from '@/utils';
+import { isSamePayoff, simulateDebtPayoff, type SimDebt } from '@/utils';
 import AppChart from '@/components/AppChart.vue';
 import ErrorModal from '@/components/ErrorModal.vue';
 
@@ -31,6 +31,9 @@ const removeDebt = (id: number) => {
   debts.value = debts.value.filter(d => d.id !== id);
 };
 
+interface NamedDebt extends SimDebt { name: string }
+
+// Everything shown after Calculate comes from here, so it doesn't react to later input changes.
 interface PayoffResult {
   avalancheMonths: number;
   snowballMonths: number;
@@ -40,14 +43,19 @@ interface PayoffResult {
   snowballCurve: number[];
   totalDebt: number;
   capped: boolean;
+  isEqual: boolean;
+  hasExtra: boolean;
+  avalancheFirst: NamedDebt | null;
+  snowballFirst: NamedDebt | null;
 }
 
 const payoffResult = ref<PayoffResult | null>(null);
 
 const calculate = () => {
-  const validDebts: SimDebt[] = debts.value
+  const validDebts: NamedDebt[] = debts.value
     .filter(d => (d.balance ?? 0) > 0.005)
     .map(d => ({
+      name: d.name,
       balance: d.balance!,
       rate: d.rate ?? 0,
       minPayment: d.minPayment ?? 0,
@@ -58,6 +66,7 @@ const calculate = () => {
 
   const avalanche = simulateDebtPayoff(validDebts, extra, 'avalanche');
   const snowball = simulateDebtPayoff(validDebts, extra, 'snowball');
+  const firstTarget = (index: number | null) => index === null ? null : validDebts[index];
 
   // Pad shorter curve so both datasets are the same length for the chart
   const maxLen = Math.max(avalanche.curve.length, snowball.curve.length);
@@ -73,14 +82,12 @@ const calculate = () => {
     snowballCurve: snowball.curve,
     totalDebt,
     capped: avalanche.capped || snowball.capped,
+    isEqual: isSamePayoff(avalanche, snowball),
+    hasExtra: extra > 0,
+    avalancheFirst: firstTarget(avalanche.firstTarget),
+    snowballFirst: firstTarget(snowball.firstTarget),
   };
 };
-
-// Snapshots of inputs at the time Calculate was last clicked — prevents
-// strategyBreakdown from reacting to live input changes between calculations.
-interface DebtSnapshot { id: number; name: string; balance: number; rate: number; }
-const snapshotDebts = ref<DebtSnapshot[]>([]);
-const snapshotExtra = ref(0);
 
 const hasCalculated = ref(false);
 const chartKey = ref(0);
@@ -108,10 +115,6 @@ const onCalculate = () => {
     return;
   }
 
-  snapshotDebts.value = debts.value
-    .filter(d => (d.balance ?? 0) > 0)
-    .map(d => ({ id: d.id, name: d.name, balance: d.balance!, rate: d.rate ?? 0 }));
-  snapshotExtra.value = extraPayment.value ?? 0;
   calculate();
   hasCalculated.value = true;
   chartKey.value++;
@@ -128,45 +131,30 @@ const formatMonths = (m: number): string => {
 
 const strategyBreakdown = computed(() => {
   const data = payoffResult.value;
-  const filled = snapshotDebts.value;
-  if (!data || filled.length === 0) return null;
+  if (!data) return null;
 
-  const extra = snapshotExtra.value;
-  const interestDiff = data.snowballTotalInterest - data.avalancheTotalInterest;
-  const timeDiff = data.snowballMonths - data.avalancheMonths;
-
-  if (extra === 0) {
+  const { avalancheFirst, snowballFirst } = data;
+  if (data.isEqual || !avalancheFirst || !snowballFirst) {
     return {
       kind: 'equal' as const,
-      message: 'With no extra monthly payment, both strategies just pay each debt\'s minimum — there\'s nothing extra to direct strategically. Add an extra monthly payment to see them diverge.'
-    };
-  }
-
-  const avalancheFirst = [...filled].sort((a, b) => b.rate - a.rate)[0];
-  const snowballFirst = [...filled].sort((a, b) => a.balance - b.balance)[0];
-
-  if (avalancheFirst.id === snowballFirst.id) {
-    return {
-      kind: 'equal' as const,
-      message: `Both strategies target "${avalancheFirst.name || 'the same debt'}" first — it has both the highest rate (${avalancheFirst.rate}%) and the smallest balance (${formatCurrency(avalancheFirst.balance)}). The payoff order is identical.`
+      message: data.hasExtra
+        ? 'With these debts, both strategies lead to the same total interest and the same payoff time.'
+        : 'With no extra monthly payment, both strategies pay each debt\'s minimum, and with these debts they lead to the same result. Add an extra monthly payment to see whether they diverge.'
     };
   }
 
   const aName = avalancheFirst.name || 'highest-rate debt';
   const sName = snowballFirst.name || 'smallest debt';
 
-  let message = `Avalanche targets "${aName}" first (${avalancheFirst.rate}% rate), minimizing total interest. `;
-  message += `Snowball targets "${sName}" first (${formatCurrency(snowballFirst.balance)} balance) for a quicker early win`;
-  if (interestDiff > 0.01) {
-    message += `, but costs ${formatCurrency(interestDiff)} more in interest`;
-  }
-  message += '.';
-  if (timeDiff !== 0) {
-    const sign = timeDiff > 0 ? 'Avalanche also finishes' : 'Snowball finishes';
-    message += ` ${sign} ${formatMonths(Math.abs(timeDiff))} sooner.`;
-  }
+  const cost = `costs ${formatCurrency(data.snowballTotalInterest - data.avalancheTotalInterest)} more in interest`;
+  let message = avalancheFirst === snowballFirst
+    ? `Both strategies target "${avalancheFirst.name || 'the same debt'}" first, but then go in a different order: Avalanche by highest rate, Snowball by smallest balance. Snowball ${cost}.`
+    : `Avalanche targets "${aName}" first (${avalancheFirst.rate}% rate), minimizing total interest. Snowball targets "${sName}" first (${formatCurrency(snowballFirst.balance)} balance) for a quicker early win, but ${cost}.`;
 
-  return { kind: 'avalanche' as const, interestSaved: interestDiff, message };
+  const monthsSooner = data.snowballMonths - data.avalancheMonths;
+  if (monthsSooner > 0) message += ` Avalanche also finishes ${formatMonths(monthsSooner)} sooner.`;
+
+  return { kind: 'avalanche' as const, message };
 });
 
 const displayScale = ref<'months' | 'years'>('months');
@@ -564,13 +552,13 @@ const chartOptions = computed(() => {
             <p class="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
               Interest Saved
             </p>
-            <template v-if="payoffResult.avalancheTotalInterest !== payoffResult.snowballTotalInterest">
+            <template v-if="!payoffResult.isEqual">
               <p
                 class="text-lg font-bold text-emerald-600 dark:text-emerald-500 truncate"
               >
-                {{ formatCurrency(Math.abs(payoffResult.snowballTotalInterest - payoffResult.avalancheTotalInterest)) }}
+                {{ formatCurrency(payoffResult.snowballTotalInterest - payoffResult.avalancheTotalInterest) }}
                 <span class="text-xs font-normal text-gray-500 dark:text-gray-400 ml-1">
-                  saved with {{ payoffResult.avalancheTotalInterest < payoffResult.snowballTotalInterest ? 'Avalanche' : 'Snowball' }}
+                  saved with Avalanche
                 </span>
               </p>
             </template>
@@ -579,7 +567,7 @@ const chartOptions = computed(() => {
                 Both strategies are equal
               </p>
               <p
-                v-if="(extraPayment ?? 0) === 0"
+                v-if="!payoffResult.hasExtra"
                 class="text-[11px] text-gray-400 dark:text-gray-500 mt-1"
               >
                 Add an extra monthly payment to see them diverge

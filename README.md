@@ -16,7 +16,7 @@
 
 ---
 
-OneFinance keeps your entire financial life — accounts, transactions, budgets, goals, investments — in a single SQLite database on **your** machine, encrypted at rest with a master password. There are no accounts, no cloud, no telemetry. It works fully offline, and goes online mainly to fetch market data for investments you choose to track ([details](#privacy-local-first-by-design)).
+OneFinance keeps your entire financial life — accounts, transactions, budgets, goals, investments — in a single SQLite database on **your** machine, encrypted at rest with a master password. There are no accounts, no cloud, no telemetry. It works fully offline, and goes online only to fetch market data for investments you choose to track ([details](#privacy-local-first-by-design)).
 
 ## Table of Contents
 
@@ -360,7 +360,6 @@ Click a screenshot to see it in full size.
 - **All data stays on your device**, in one SQLCipher-encrypted SQLite file.
 - **No account, no sign-up, no cloud sync, no telemetry.** The app is fully functional offline.
 - **Market data comes from Yahoo Finance:** quotes, price history, dividends, and exchange rates, only if you use the Investments feature. Yahoo sees the symbols you look up, never your quantities or balances.
-- **One other download:** on Windows and Linux, the built-in spell checker fetches its word list from Google once, the first time the app starts. What you type is never sent.
 - **Backups and exports are encrypted** with the same master password as the database.
 
 ## Installation

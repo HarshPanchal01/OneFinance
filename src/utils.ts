@@ -172,7 +172,7 @@ export function verifyImportData(
 
     if (dbVersion === undefined) {
       console.log("Import data is missing databaseVersion (v1.x export)");
-      return { success: false, reason: "The backup file is from an older version of OneFinance (v1.x). Please update the older app to v2.0+ and re-export your data." };
+      return { success: false, reason: "This file was exported by OneFinance 1.x and can't be imported. Only files from version 2.0 or later can." };
     }
 
     if (dbVersion > currentDatabaseVersion) {
@@ -703,6 +703,13 @@ export interface DebtPayoffResult {
   totalInterest: number;
   curve: number[]; // total remaining balance per month (index 0 = start)
   capped: boolean; // true if not paid off within the 1200-month cap
+  firstTarget: number | null; // index of the first debt that got more than its minimum
+}
+
+// Both strategies can start with the same debt and still end differently, so only the
+// results decide. Less than half a cent apart is rounding.
+export function isSamePayoff(a: DebtPayoffResult, b: DebtPayoffResult): boolean {
+  return a.months === b.months && Math.abs(a.totalInterest - b.totalInterest) < 0.005;
 }
 
 // Simulates paying down a set of debts with a fixed monthly budget (all minimums
@@ -719,6 +726,7 @@ export function simulateDebtPayoff(
 
   let totalInterest = 0;
   let month = 0;
+  let firstTarget: number | null = null;
   const curve: number[] = [state.reduce((s, d) => s + d.balance, 0)];
 
   while (state.some((d) => d.balance > 0.005) && month < 1200) {
@@ -748,6 +756,7 @@ export function simulateDebtPayoff(
 
     for (const target of active) {
       if (remaining <= 0.005) break;
+      firstTarget ??= state.indexOf(target);
       const payment = Math.min(target.balance, remaining);
       target.balance -= payment;
       remaining -= payment;
@@ -757,7 +766,7 @@ export function simulateDebtPayoff(
     curve.push(Math.max(0, state.reduce((s, d) => s + d.balance, 0)));
   }
 
-  return { months: month, totalInterest, curve, capped: state.some((d) => d.balance > 0.005) };
+  return { months: month, totalInterest, curve, capped: state.some((d) => d.balance > 0.005), firstTarget };
 }
 
 // Standard fixed monthly payment for a fully-amortizing loan. `annualRate` is a
