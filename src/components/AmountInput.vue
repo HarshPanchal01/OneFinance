@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, computed, onMounted, onUnmounted, nextTick } from 'vue';
+import { calculate } from '@/calculate';
 import { useSettingsStore } from '@/stores/settings';
 
 const model = defineModel<number | null>({ default: 0 });
@@ -88,23 +89,14 @@ const evaluate = () => {
   // Allow numbers, basic operators, parens, and spaces
   sanitized = sanitized.replace(/[^0-9+\-*/(). ]/g, '');
   
-  if (!sanitized.trim()) {
-    displayValue.value = model.value === null || model.value === 0 ? '' : model.value.toString();
-    return;
-  }
-
-  try {
-    const result = new Function(`return ${sanitized}`)();
-    if (typeof result === 'number' && isFinite(result)) {
-      // Round to 2 decimal places for currency
-      const rounded = Math.round(result * 100) / 100;
-      model.value = rounded;
-      displayValue.value = rounded.toString();
-    } else {
-      displayValue.value = model.value === null || model.value === 0 ? '' : model.value.toString();
-    }
-  } catch {
-    // Revert to last valid numeric value on error
+  const result = calculate(sanitized);
+  if (result !== null) {
+    // Round to 2 decimal places for currency
+    const rounded = Math.round(result * 100) / 100;
+    model.value = rounded;
+    displayValue.value = rounded.toString(); // model still holds the old amount until the parent updates
+  } else {
+    // Go back to the last valid amount
     displayValue.value = model.value === null || model.value === 0 ? '' : model.value.toString();
   }
 };
