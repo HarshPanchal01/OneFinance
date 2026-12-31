@@ -15,6 +15,11 @@ it("leaves the sandbox on in the Linux app menu entry", () => {
   expect(config.linux.executableArgs).toEqual([]); // the default is --no-sandbox
 });
 
+it("names the Linux window like its app menu entry, so docks don't show it twice", () => {
+  const { name, desktopName } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf-8"));
+  expect(desktopName).toBe(`${name}.desktop`); // Electron and electron-builder both read this
+});
+
 // The driver brings a binary for every platform, and each installer ships only its own.
 describe.each([
   { section: "linux", platform: "linux", archs: ["x64"] },
