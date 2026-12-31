@@ -11,6 +11,10 @@ it("never compiles the driver", () => {
   expect(fs.readFileSync(path.join(root, ".npmrc"), "utf-8")).toMatch(/^ignore-scripts=true$/m);
 });
 
+it("leaves the sandbox on in the Linux app menu entry", () => {
+  expect(config.linux.executableArgs).toEqual([]); // the default is --no-sandbox
+});
+
 // The driver brings a binary for every platform, and each installer ships only its own.
 describe.each([
   { section: "linux", platform: "linux", archs: ["x64"] },
