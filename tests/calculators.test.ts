@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  isSamePayoff,
   simulateDebtPayoff,
   amortizationPayment,
   compoundInterestSeries,
@@ -49,6 +50,43 @@ describe("simulateDebtPayoff", () => {
     for (let i = 1; i < curve.length; i++) {
       expect(curve[i]).toBeLessThanOrEqual(curve[i - 1] + 1e-9);
     }
+  });
+});
+
+describe("isSamePayoff", () => {
+  const compare = (debts: SimDebt[], extra: number) => {
+    const avalanche = simulateDebtPayoff(debts, extra, "avalanche");
+    const snowball = simulateDebtPayoff(debts, extra, "snowball");
+    return { avalanche, snowball, same: isSamePayoff(avalanche, snowball) };
+  };
+
+  it("sees a difference when both strategies start with the same debt", () => {
+    const { avalanche, snowball, same } = compare([
+      { balance: 4200, rate: 19.99, minPayment: 120 },
+      { balance: 11500, rate: 6.4, minPayment: 310 },
+      { balance: 10000, rate: 5.2, minPayment: 200 },
+    ], 250);
+    expect([avalanche.firstTarget, snowball.firstTarget]).toEqual([0, 0]);
+    expect(avalanche.totalInterest).toBeCloseTo(2451.45, 2);
+    expect(snowball.totalInterest).toBeCloseTo(2502.0, 2);
+    expect(same).toBe(false);
+  });
+
+  it("sees a difference without an extra payment, when a freed minimum goes to another debt", () => {
+    const { avalanche, snowball, same } = compare([
+      { balance: 500, rate: 5, minPayment: 100 },
+      { balance: 3000, rate: 3, minPayment: 60 },
+      { balance: 5000, rate: 20, minPayment: 120 },
+    ], 0);
+    expect([avalanche.firstTarget, snowball.firstTarget]).toEqual([2, 1]);
+    expect(same).toBe(false);
+  });
+
+  it("is the same when the order is the same, or doesn't matter", () => {
+    expect(compare([{ balance: 1000, rate: 20, minPayment: 50 }, { balance: 5000, rate: 5, minPayment: 100 }], 200).same).toBe(true);
+    // Equal rates: another order, but the same interest apart from rounding
+    expect(compare([{ balance: 5000, rate: 10, minPayment: 100 }, { balance: 1000, rate: 10, minPayment: 50 }], 200).same).toBe(true);
+    expect(compare([{ balance: 1000, rate: 20, minPayment: 50 }], 0)).toMatchObject({ same: true, avalanche: { firstTarget: null } });
   });
 });
 
