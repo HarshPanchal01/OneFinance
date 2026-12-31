@@ -19,7 +19,7 @@ This release touches the database, passwords and backups, so do one step at a ti
 7. **Linux AppImage (done).** The app menu entry no longer turns the sandbox off. The launcher still does that on systems that block it, which still needs a test on a stock Ubuntu 24.04.
    - Start on Login saved the AppImage's temporary path, so it never worked. It now saves the path of the AppImage file and follows it to a new version.
    - The README says that the AppImage needs `libfuse2`. The newer `electron-builder` format doesn't, but it is still in beta.
-8. **Display (done).** Everything is 10% larger in windows from 2420px wide. The titles of Portfolio Allocation, Sector Diversification and Expense Breakdown are centered above the circle. The sidebar scrolls by itself in a small window instead of making the whole page scroll.
+8. **Display (done).** Everything is 10% larger in windows from 2420px wide. The titles of Portfolio Allocation, Sector Diversification and Expense Breakdown are centered above the circle. The sidebar scrolls by itself in a small window instead of making the whole page scroll. The Linux and macOS icon has a margin, so it is no longer larger than other icons in a dock.
 9. **Watchlist (done).** A stock can be hidden from the dashboard's watchlist and shown again. Its trades stay. Fully sold stocks, which couldn't be removed before, are also left out of Portfolio Allocation.
 
 ## v2.3.0: major dependency updates
