@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import path from "node:path";
 import electron from "vite-plugin-electron/simple";
 import vue from "@vitejs/plugin-vue";
@@ -9,9 +9,29 @@ import vue from "@vitejs/plugin-vue";
 // runtime values, not just erased types, from `@/`).
 const alias = { "@": path.resolve(__dirname, "./src") };
 
+// The page can only run its own scripts and can't contact anything, so injected text could
+// not send data out. For file: addresses this also needs restrictFiles (electron/navigation.ts). PrimeVue and Vue set styles at runtime, which needs 'unsafe-inline'.
+// Left out of development, where Vite needs inline scripts and a WebSocket.
+const contentSecurityPolicy: Plugin = {
+  name: "content-security-policy",
+  apply: "build",
+  transformIndexHtml: () => [
+    {
+      tag: "meta",
+      attrs: {
+        "http-equiv": "Content-Security-Policy",
+        content:
+          "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'",
+      },
+      injectTo: "head-prepend",
+    },
+  ],
+};
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
+    contentSecurityPolicy,
     vue(),
     electron({
       main: {

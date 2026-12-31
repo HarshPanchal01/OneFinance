@@ -100,6 +100,11 @@ The SQLite database is encrypted at rest with **SQLCipher** via `better-sqlite3-
 ### IPC Communication
 The Renderer (Vue) never touches the database directly. It calls `window.electronAPI` methods (defined in `preload.ts`), which trigger handlers in `electron/ipc.ts` → `electron/db.ts`.
 
+### Renderer Restrictions
+The page can reach all data through `electronAPI`, so nothing but the app may run in it.
+- **Content Security Policy** (`vite.config.ts`): only in built versions, so check a change that loads something new with `npm run build`, not only in dev mode. The page can't use `eval`, inline scripts or the network: anything online goes through Main.
+- **Navigation and files** (`electron/navigation.ts`): the window can't open another page or a new window, and loads files only from the app's `dist` folder, because the policy alone allows any `file:` address. `openExternal` accepts only `https` links.
+
 ### State Management
 `src/stores/finance.ts` is the single source of truth. It manages:
 - Fetching and caching transactions, categories, summaries
@@ -307,7 +312,7 @@ The `Other` category (savings-interest fallback) and the core account types `Che
 
 ### Built-in Calculator (Inline)
 - Amount inputs support math expressions (`10 + 5 * 2`).
-- Evaluated on blur or Enter. Sanitized to numbers and `+ - * / . ( )` only.
+- Evaluated on blur or Enter by the small parser in `src/calculate.ts`. An invalid sum goes back to the last valid amount.
 - Currency symbol prefix updates dynamically per selected region.
 
 ### Command Palette (#147)

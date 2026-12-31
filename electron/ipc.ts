@@ -2,6 +2,7 @@ import { ipcMain, shell } from "electron";
 import fs from "node:fs";
 import { loadSettings, saveSettings, runBackup, getLatestManualBackup, BackupSettings } from "./backup";
 import { clearSecurity } from "./security";
+import { isHttpsUrl } from "./navigation";
 import { reportSaveFailure, SETTINGS_NOT_SAVED } from "./saveFailure";
 import {
   // Ledger Years
@@ -564,6 +565,7 @@ export function registerIpcHandlers(): void {
   });
 
   ipcMain.handle("system:openExternal", async (_event, url: string) => {
+    if (!isHttpsUrl(url)) throw new Error("Only https links can be opened.");
     return shell.openExternal(url);
   });
 

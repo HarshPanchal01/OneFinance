@@ -1,11 +1,12 @@
 import { app, BrowserWindow, dialog, ipcMain, Notification, Tray, Menu, powerMonitor } from 'electron'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import path from 'node:path'
 import { initializeDatabase, processRecurringTransactions, processSavingsInterest, getDueReminders, openDatabase, rekeyDatabase, isUnlocked, lockDatabase, hasPlaintextDbWithData, setAsidePlaintextDb, getSessionPassword, DatabaseUnavailableError, WrongPasswordError } from './db'
 import { registerIpcHandlers } from './ipc'
 import { checkAndRunBackup, loadSettings } from './backup'
 import { loadPreferences, savePreferences, applyOpenAtLogin, AppPreferences } from './preferences'
 import { loadSecurity, readSecurity, saveSecurity, clearSecurity, SecurityConfig } from './security'
+import { restrictFiles, restrictNavigation } from './navigation'
 import { canRemember, isKeychainSilent, openWithKeychain, sealWithKeychain } from './keychain'
 import { matchesVerifier, openWithPassword, passwordExists } from './auth'
 import { createVerifier, verifyPassword } from './crypto'
@@ -112,14 +113,13 @@ function createWindow() {
     win?.webContents.send('main-process-message', (new Date).toLocaleString());
   });
 
-  if (app.isPackaged) {
-    win.setMenu(null);
-    win.loadFile(path.join(RENDERER_DIST, "index.html"));
-  } else if (VITE_DEV_SERVER_URL) {
-    win.loadURL(VITE_DEV_SERVER_URL);
-  } else {
-    win.loadFile(path.join(RENDERER_DIST, "index.html"));
-  }
+  if (app.isPackaged) win.setMenu(null);
+  const appUrl = !app.isPackaged && VITE_DEV_SERVER_URL
+    ? VITE_DEV_SERVER_URL
+    : pathToFileURL(path.join(RENDERER_DIST, "index.html")).href;
+  restrictNavigation(win.webContents, appUrl);
+  restrictFiles(win.webContents.session, RENDERER_DIST);
+  win.loadURL(appUrl);
 }
 
 // Since Electron 43, file dialogs open in Downloads unless they are given a folder.
