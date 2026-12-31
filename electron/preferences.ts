@@ -78,5 +78,5 @@ export function applyOpenAtLogin(enabled: boolean): void {
     return;
   }
 
-  app.setLoginItemSettings({ openAtLogin: enabled, openAsHidden: true });
+  app.setLoginItemSettings({ openAtLogin: enabled });
 }

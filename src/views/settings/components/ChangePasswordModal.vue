@@ -34,6 +34,8 @@ function open() {
 }
 
 function close() {
+  // The change can't be cancelled once it has started, so stay open to show the result.
+  if (submitting.value) return;
   isOpen.value = false;
 }
 
