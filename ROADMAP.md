@@ -12,8 +12,9 @@ This release touches the database, passwords and backups, so do one step at a ti
 3. **Electron (done).** 39 → 45, which is supported until 2027-04-27. After this, plan an Electron update about every six months.
    - Stay Unlocked uses the new async `safeStorage` calls. Without a keyring on Linux those still report that encryption is available, but use a key that anyone can look up, so the app now checks which key was used.
    - For the release notes: macOS 13 is the new minimum, and reminders may not show in self-built Mac copies, because macOS only shows notifications from signed apps. This is untested, and a failure is logged.
-4. **`npm audit` findings:** 10 on 2026-12-30. Electron 45 clears two, and raising our own `tar` override to 8 clears one. The other 7 are moderate, only affect the packaging tools, and need `electron-builder` 27, which is still in alpha.
-5. **Key derivation:** raise the scrypt cost from 2^15 to 2^17 and store the settings in each file, with an upper limit, so older backups still open. This protects backups and exports; the database uses SQLCipher's own key derivation. v2.1.0 can't open backups made after this, so say that in the release notes.
+4. **`npm audit` findings (done).** From 10 to 0: Electron 45 cleared two, and overrides in `package.json` bring patched versions of `tar`, `minimatch` and `semver` into the packaging tools. Remove those overrides when `electron-builder` 27 is stable.
+5. **Key derivation (done).** Backups and exports use a scrypt cost of 2^17 instead of 2^15 and store it in the file, so older ones still open and it can be raised again later. `security.json` keeps the old cost: the database sits next to it and uses SQLCipher's own key derivation, so a higher cost there would only slow down unlocking.
+   - For the release notes: v2.1.0 can't import backups or exports made by v2.2.0.
 6. **Renderer hardening:** add a Content Security Policy to production builds, block unexpected navigation and new windows, and only open `https` links externally.
    - The policy blocks the `new Function` in `AmountInput.vue`, so replace that with a small tested parser first.
    - PrimeVue adds its styles at runtime, so inline styles must stay allowed.
