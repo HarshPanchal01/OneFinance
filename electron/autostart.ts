@@ -5,9 +5,12 @@ import { realFile, writeFileAtomic } from './atomicFile';
 
 const linuxEntryPath = () => path.join(app.getPath('appData'), 'autostart', 'one-finance.desktop');
 
-/** Quotes a path for the Exec line of a .desktop file, where some characters have a meaning. */
+/**
+ * Quotes a path for the Exec line of a .desktop file. Special characters need a backslash there,
+ * and the file format needs every backslash doubled.
+ */
 function quoteForExec(value: string): string {
-  return `"${value.replace(/["`$\\]/g, '\\$&').replace(/\\/g, '\\\\').replace(/%/g, '%%')}"`;
+  return `"${value.replace(/["`$\\%]/g, (char) => (char === '%' ? '%%' : char === '\\' ? '\\\\\\\\' : `\\\\${char}`))}"`;
 }
 
 function linuxExecLine(): string {
