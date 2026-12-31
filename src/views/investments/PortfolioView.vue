@@ -358,10 +358,10 @@ function getAccountCashBalance(accountId: number) {
             <table class="w-full text-sm text-left table-fixed">
               <thead class="text-xs text-gray-500 dark:text-gray-400 uppercase bg-gray-50/30 dark:bg-gray-800/30">
                 <tr>
-                  <th class="px-4 py-3 font-semibold w-[15%]">
+                  <th class="px-4 py-3 font-semibold w-[12%]">
                     Symbol
                   </th>
-                  <th class="px-4 py-3 font-semibold w-[30%]">
+                  <th class="px-4 py-3 font-semibold">
                     Name
                   </th>
                   <th class="px-4 py-3 font-semibold text-right w-[10%]">
@@ -373,7 +373,7 @@ function getAccountCashBalance(accountId: number) {
                   <th class="px-4 py-3 font-semibold text-right w-[15%]">
                     Market Value
                   </th>
-                  <th class="px-4 py-3 font-semibold text-right w-[15%]">
+                  <th class="px-4 py-3 font-semibold text-right w-[13.5rem]">
                     Actions
                   </th>
                 </tr>
