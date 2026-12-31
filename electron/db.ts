@@ -5,6 +5,7 @@ import { app } from "electron";
 import { Account, AccountType, Budget, SavingsGoal, CategorizationRule, Category, CreateTransactionInput, LedgerMonth, SearchOptions, Transaction, TransactionWithCategory, MonthlyTrend, DailyTransactionSum, RecurringTransaction, InvestmentHolding, InvestmentTransaction, InvestmentDividend, InvestmentHistory, isProtectedCategoryName, isProtectedAccountTypeName } from "@/types";
 import { toIsoDateString } from "@/utils";
 import { migrateDatabase } from "./migration";
+import { flushToDisk, realFile, replaceFile } from "./atomicFile";
 
 export const databaseVersion = 2.0;
 
@@ -29,35 +30,74 @@ function escapeSqlString(value: string): string {
   return value.replace(/'/g, "''");
 }
 
+export class WrongPasswordError extends Error {
+  constructor() {
+    super("Incorrect master password");
+  }
+}
+
+/** The file couldn't be opened for a reason that says nothing about the password, such as a full disk. */
+export class DatabaseUnavailableError extends Error {
+  constructor(cause: unknown) {
+    const { code } = cause as { code?: string };
+    super(`OneFinance couldn't open your data file. Check that your disk isn't full and that no other program is using the file, then try again. (${code ?? cause})`);
+  }
+}
+
+function removeDatabaseFile(file: string): void {
+  for (const suffix of ["", "-journal", "-wal", "-shm"]) fs.rmSync(file + suffix, { force: true });
+}
+
+/** Opens a database file with SQLCipher. Closes it again if the password doesn't fit or it can't be read. */
+function openEncrypted(file: string, password: string, fileMustExist: boolean): ReturnType<typeof Database> {
+  let handle: ReturnType<typeof Database> | null = null;
+  try {
+    handle = new Database(file, { fileMustExist });
+    handle.pragma("cipher='sqlcipher'");
+    handle.pragma(`key='${escapeSqlString(password)}'`);
+    // Probe read: with the wrong key SQLCipher cannot read the schema and throws.
+    handle.prepare("SELECT count(*) FROM sqlite_master").get();
+    return handle;
+  } catch (err) {
+    try { handle?.close(); } catch { /* the first error matters more */ }
+    if ((err as { code?: string }).code === "SQLITE_NOTADB") throw new WrongPasswordError();
+    // Not the whole error: SQLite can quote part of a statement, and so of the password.
+    console.error("[DB] Could not open the database:", (err as { code?: string }).code);
+    throw new DatabaseUnavailableError(err);
+  }
+}
+
 /**
- * Open and unlock the encrypted database with the given master password. Throws
- * "Incorrect master password" if the password can't decrypt an existing database.
+ * Open and unlock the encrypted database with the given master password. Throws a
+ * WrongPasswordError if the password can't decrypt an existing database, and a
+ * DatabaseUnavailableError if the file can't be opened for any other reason.
  * For a brand-new database file this initializes the encryption with the password.
  */
-export function openDatabase(password: string): void {
+export function openDatabase(password: string, fileMustExist = false): void {
   if (_db) return; // already unlocked
 
   if (!fs.existsSync(getDbDir())) {
     fs.mkdirSync(getDbDir(), { recursive: true });
   }
 
-  const handle = new Database(getDbPath());
-  handle.pragma("cipher='sqlcipher'");
-  handle.pragma(`key='${escapeSqlString(password)}'`);
-
-  // Probe read: with the wrong key SQLCipher cannot read the schema and throws.
+  const handle = openEncrypted(getDbPath(), password, fileMustExist);
   try {
-    handle.prepare("SELECT count(*) FROM sqlite_master").get();
-  } catch {
-    try { handle.close(); } catch { /* ignore */ }
-    throw new Error("Incorrect master password");
+    handle.pragma("journal_mode = WAL");
+    handle.pragma("foreign_keys = ON");
+  } catch (err) {
+    try { handle.close(); } catch { /* the first error matters more */ }
+    throw new DatabaseUnavailableError(err);
   }
-
-  handle.pragma("journal_mode = WAL");
-  handle.pragma("foreign_keys = ON");
 
   _db = handle;
   _passphrase = password;
+
+  // Left behind if the app stopped in the middle of a password change.
+  try {
+    removeDatabaseFile(`${realFile(getDbPath())}.rekey`);
+  } catch (err) {
+    console.error("[DB] Could not remove an unfinished copy:", err);
+  }
 }
 
 /**
@@ -101,18 +141,89 @@ export function lockDatabase(): void {
   _passphrase = null;
 }
 
-/** Change the master password on the open database (SQLCipher rekey). */
+/**
+ * Change the master password. A rekey rewrites the whole file, and a crash or a full
+ * disk halfway leaves a file that no password opens. So it is done on a copy, which only
+ * replaces the original once it is complete and opens with the new password.
+ *
+ * Throws if the password was not changed. Check isUnlocked() after either outcome: the
+ * database stays closed if it can't be opened again.
+ */
 export function rekeyDatabase(newPassword: string): void {
   const database = getDb();
-  // SQLCipher cannot rekey while in WAL journal mode, so drop to a rollback
-  // journal for the rekey and restore WAL afterwards (even if it fails).
-  database.pragma("journal_mode = DELETE");
-  try {
-    database.pragma(`rekey='${escapeSqlString(newPassword)}'`);
-  } finally {
-    database.pragma("journal_mode = WAL");
+  const oldPassword = _passphrase!;
+  const dbPath = realFile(getDbPath());
+  const copy = `${dbPath}.rekey`;
+
+  // Leaves everything in the main file. Fails if something else has the database open.
+  if (database.pragma("journal_mode = DELETE", { simple: true }) !== "delete") {
+    throw new Error("The database is in use.");
   }
-  _passphrase = newPassword;
+  const size = database.pragma("page_count", { simple: true }) * database.pragma("page_size", { simple: true });
+  closeDb();
+
+  let password = oldPassword;
+  try {
+    removeDatabaseFile(copy);
+    fs.copyFileSync(dbPath, copy);
+    let handle = openEncrypted(copy, oldPassword, true);
+    try {
+      handle.pragma(`rekey='${escapeSqlString(newPassword)}'`);
+    } finally {
+      handle.close();
+    }
+
+    handle = openEncrypted(copy, newPassword, true);
+    try {
+      const result = handle.pragma("quick_check", { simple: true });
+      if (result !== "ok") throw new Error(`The re-encrypted copy is damaged: ${result}`);
+    } finally {
+      handle.close();
+    }
+
+    const fd = fs.openSync(copy, "r+");
+    try {
+      flushToDisk(fd);
+      // If something else emptied the copy, SQLite took it for a new database and the checks
+      // above passed. Compared last, so that nothing slow happens before the swap.
+      if (fs.fstatSync(fd).size < size) throw new Error("The re-encrypted copy is incomplete.");
+    } finally {
+      fs.closeSync(fd);
+    }
+    replaceFile(copy, dbPath);
+    password = newPassword;
+  } catch (err) {
+    try { removeDatabaseFile(copy); } catch { /* removed at the next unlock */ }
+    throw err;
+  } finally {
+    try {
+      openDatabase(password, true);
+    } catch (err) {
+      console.error("[DB] Could not reopen the database after a password change:", err);
+      lockDatabase();
+    }
+  }
+}
+
+/**
+ * True if there is a database file that needs a password. Checked without opening it.
+ */
+export function hasEncryptedDatabase(): boolean {
+  const dbPath = getDbPath();
+  if (!fs.existsSync(dbPath) || fs.statSync(dbPath).size === 0) return false;
+  try {
+    const header = Buffer.alloc(16);
+    const fd = fs.openSync(dbPath, "r");
+    try {
+      fs.readSync(fd, header, 0, header.length, 0);
+    } finally {
+      fs.closeSync(fd);
+    }
+    return header.toString("latin1") !== "SQLite format 3\0";
+  } catch {
+    // Unreadable is not the same as missing: never offer to replace it.
+    return true;
+  }
 }
 
 /**

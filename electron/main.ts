@@ -1,15 +1,18 @@
 import { app, BrowserWindow, dialog, ipcMain, Notification, Tray, Menu, safeStorage, powerMonitor } from 'electron'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
-import { initializeDatabase, processRecurringTransactions, processSavingsInterest, getDueReminders, openDatabase, rekeyDatabase, isUnlocked, lockDatabase, hasPlaintextDbWithData, setAsidePlaintextDb, getSessionPassword } from './db'
+import { initializeDatabase, processRecurringTransactions, processSavingsInterest, getDueReminders, openDatabase, rekeyDatabase, isUnlocked, lockDatabase, hasPlaintextDbWithData, setAsidePlaintextDb, getSessionPassword, DatabaseUnavailableError, WrongPasswordError } from './db'
 import { registerIpcHandlers } from './ipc'
 import { checkAndRunBackup } from './backup'
 import { loadPreferences, savePreferences, applyOpenAtLogin, AppPreferences } from './preferences'
-import { loadSecurity, saveSecurity, hasMasterPassword } from './security'
+import { loadSecurity, readSecurity, saveSecurity, clearSecurity } from './security'
+import { matchesVerifier, openWithPassword, passwordExists } from './auth'
 import { createVerifier, verifyPassword } from './crypto'
 import { computeExpiry, isRememberValid } from './rememberPolicy'
 import type { RememberPolicy } from '@/types'
 import { wrapExport, readImport } from './secureExport'
+import { writeFileAtomic } from './atomicFile'
+import { reportSaveFailure, SETTINGS_NOT_SAVED } from './saveFailure'
 import fs from 'fs'
 
 
@@ -139,7 +142,12 @@ ipcMain.handle('save-file', async (_event, {data, defaultName}) => {
     return { success: false }
   }
 
-  fs.writeFileSync(filePath, wrapExport(data, password), 'utf-8')
+  try {
+    writeFileAtomic(filePath, wrapExport(data, password))
+  } catch (err) {
+    reportSaveFailure("The export couldn't be saved. Check that the folder is writable and the disk isn't full, then try again.", err)
+    return { success: false }
+  }
 
   return { success: true, path: filePath}
   }
@@ -217,7 +225,7 @@ ipcMain.handle('backups:reencrypt', async (_event, oldPassword: string, newPassw
       // Decrypt with the old password (legacy plaintext passes straight through),
       // then re-encrypt the same data with the new password.
       const data = readImport(fs.readFileSync(fp, 'utf-8'), oldPassword);
-      fs.writeFileSync(fp, wrapExport(JSON.stringify(data), newPassword), 'utf-8');
+      writeFileAtomic(fp, wrapExport(JSON.stringify(data), newPassword));
       updated++;
     } catch {
       failures.push(path.basename(fp));
@@ -242,10 +250,20 @@ app.on('window-all-closed', () => {
   }
 });
 
+// Keeps the change for this session even if it can't be saved.
+function updatePreferences(partial: Partial<AppPreferences>): void {
+  appPreferences = { ...appPreferences, ...partial };
+  try {
+    savePreferences(appPreferences);
+  } catch (err) {
+    reportSaveFailure(SETTINGS_NOT_SAVED, err);
+  }
+}
+
 ipcMain.handle('prefs:get', () => appPreferences);
 
 ipcMain.handle('prefs:set', (_event, partial: Partial<AppPreferences>) => {
-  appPreferences = savePreferences(partial);
+  updatePreferences(partial);
   if (partial.openAtLogin !== undefined) {
     applyOpenAtLogin(partial.openAtLogin);
   }
@@ -282,7 +300,7 @@ if (isDev) {
 ipcMain.handle('reminders:setLocale', (_event, locale: string, currency: string) => {
   // Persist so the next launch's startup catch-up formats amounts the same way
   // (before the renderer has reported in), keeping notifications consistent.
-  appPreferences = savePreferences({
+  updatePreferences({
     reminderLocale: locale || appPreferences.reminderLocale,
     reminderCurrency: currency || appPreferences.reminderCurrency,
   });
@@ -417,33 +435,42 @@ function startRecurringTransactionsTask() {
 // macOS/Windows only — on Linux a plain screen-lock fires no Electron event, so
 // there it relies on 'suspend' (sleep) plus the renderer's idle auto-lock.
 function registerPowerMonitorLock() {
-  const lockFromMain = () => {
-    if (!isUnlocked()) return;
-    lockSession();
-    BrowserWindow.getAllWindows().forEach(w => w.webContents.send('app-locked'));
-  };
-  powerMonitor.on('suspend', lockFromMain);
-  powerMonitor.on('lock-screen', lockFromMain);
+  const lockIfUnlocked = () => { if (isUnlocked()) lockFromMain(); };
+  powerMonitor.on('suspend', lockIfUnlocked);
+  powerMonitor.on('lock-screen', lockIfUnlocked);
+}
+
+function lockFromMain() {
+  lockSession();
+  BrowserWindow.getAllWindows().forEach(w => w.webContents.send('app-locked'));
 }
 
 // Background tasks (the 1-minute heartbeat) must start exactly once, and only
 // after the database has been unlocked.
 let tasksStarted = false;
 
-// Opens the encrypted database with the master password and brings the app to
-// life: runs migrations, starts the background heartbeat once, and performs the
-// startup catch-up checks. Shared by auth:create and auth:unlock.
-function unlockAndStart(password: string): void {
-  openDatabase(password);
-  initializeDatabase();
+// Brings the app to life once the database is open: runs migrations, starts the
+// background heartbeat once, and performs the startup catch-up checks.
+function startSession(): void {
+  try {
+    initializeDatabase();
+  } catch (err) {
+    lockDatabase();
+    throw err;
+  }
 
   if (!tasksStarted) {
     startRecurringTransactionsTask();
     tasksStarted = true;
   }
 
-  // Catch-up checks: run now in case anything was missed while the app was closed.
-  runReminderCheck();
+  // Catch-up checks: run now in case anything was missed while the app was closed. The
+  // database is open, so a failure here must not look like a failed unlock.
+  try {
+    runReminderCheck();
+  } catch (err) {
+    console.error('[Reminders] Startup check failed:', err);
+  }
   if (checkAndRunBackup()) {
     BrowserWindow.getAllWindows().forEach(w => w.webContents.send('silent-backup-complete'));
   }
@@ -462,9 +489,24 @@ function canRemember(): boolean {
 }
 
 // Forget the persisted key but keep the user's standing policy intent (re-armed on
-// the next manual unlock). Used for 'session' and once a window has expired.
-function clearRemembered(): void {
-  saveSecurity({ rememberedKey: null, rememberExpiry: null });
+// the next manual unlock). Used on lock and once a window has expired. Returns false
+// if the key is still on disk.
+function clearRemembered(): boolean {
+  try {
+    if (readSecurity().rememberedKey !== null) {
+      saveSecurity({ rememberedKey: null, rememberExpiry: null });
+    }
+    return true;
+  } catch {
+    // Deleting works even on a full disk. The next unlock recreates the file.
+    try {
+      clearSecurity();
+      return true;
+    } catch (err) {
+      console.error('[Security] Failed to clear the remembered key:', err);
+      return false;
+    }
+  }
 }
 
 // Re-lock the session: drop the in-memory passphrase + close the DB, and clear any
@@ -473,31 +515,47 @@ function clearRemembered(): void {
 // 'stay unlocked' window. Re-typing the password on unlock re-arms the window.
 function lockSession(): void {
   lockDatabase();
-  clearRemembered();
+  if (!clearRemembered()) {
+    reportSaveFailure("OneFinance is locked, but Stay Unlocked couldn't be turned off. If you restart the app, it may open without your password.");
+  }
 }
 
 // Apply a remember policy in one atomic write: encrypt the password with the OS
 // keychain and stamp an absolute expiry, or clear the key for 'session'. Normalizes
 // to 'session' when the keychain isn't available, so stored state never claims to
 // remember a password it cannot actually protect. NEVER writes plaintext.
-function applyRememberPolicy(password: string, policy: RememberPolicy): void {
+// `newVerifier` goes in the same write, so the file never mixes two passwords.
+function applyRememberPolicy(password: string, policy: RememberPolicy, newVerifier = false): void {
+  const verifier = newVerifier ? { verifier: createVerifier(password) } : {};
   const effective: RememberPolicy = canRemember() ? policy : 'session';
   if (effective === 'session') {
-    saveSecurity({ rememberPolicy: 'session', rememberedKey: null, rememberExpiry: null });
+    saveSecurity({ ...verifier, rememberPolicy: 'session', rememberedKey: null, rememberExpiry: null });
     return;
   }
   const encrypted = safeStorage.encryptString(password).toString('base64');
   saveSecurity({
+    ...verifier,
     rememberPolicy: effective,
     rememberedKey: encrypted,
     rememberExpiry: computeExpiry(effective),
   });
 }
 
+// The database is already open, so a failure here must not look like a failed unlock.
+function rememberAfterUnlock(password: string, policy: RememberPolicy, newVerifier: boolean): void {
+  try {
+    applyRememberPolicy(password, policy, newVerifier);
+  } catch (err) {
+    reportSaveFailure("OneFinance is unlocked, but your security settings couldn't be saved. Stay Unlocked may not work until this is fixed. Check that your disk isn't full.", err);
+  }
+}
+
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
 ipcMain.handle('auth:getStatus', () => {
   const { rememberPolicy } = loadSecurity();
   return {
-    hasMasterPassword: hasMasterPassword(),
+    hasMasterPassword: passwordExists(),
     isUnlocked: isUnlocked(),
     rememberPolicy,
     canRemember: canRemember(),
@@ -523,21 +581,25 @@ ipcMain.handle('auth:tryAutoUnlock', () => {
   try {
     const password = safeStorage.decryptString(Buffer.from(rememberedKey, 'base64'));
     // Defense in depth: never feed an untrusted blob straight into the DB key.
-    if (!verifyPassword(verifier, password)) {
-      clearRemembered();
-      return { success: false };
-    }
-    unlockAndStart(password);
+    if (!verifyPassword(verifier, password)) throw new WrongPasswordError();
+    openDatabase(password);
+  } catch (err) {
+    // The key is still good if only the data file couldn't be opened, as on a full disk.
+    if (!(err instanceof DatabaseUnavailableError)) clearRemembered();
+    return { success: false };
+  }
+  try {
+    startSession();
     return { success: true };
-  } catch {
-    clearRemembered();
+  } catch (err) {
+    console.error('[Auth] Could not start after unlocking automatically:', err);
     return { success: false };
   }
 });
 
 ipcMain.handle('auth:create', (_event, password: string, policy: RememberPolicy = 'session') => {
-  if (hasMasterPassword()) {
-    return { success: false, error: 'A master password already exists.' };
+  if (passwordExists()) {
+    return { success: false, error: 'A master password already exists. Restart OneFinance to unlock it.' };
   }
   if (!password) {
     return { success: false, error: 'Password cannot be empty.' };
@@ -548,26 +610,31 @@ ipcMain.handle('auth:create', (_event, password: string, policy: RememberPolicy 
     if (hasPlaintextDbWithData()) {
       setAsidePlaintextDb();
     }
-    saveSecurity({ verifier: createVerifier(password) });
-    unlockAndStart(password);
-    applyRememberPolicy(password, policy);
+    openDatabase(password);
+    startSession();
+    rememberAfterUnlock(password, policy, true);
     return { success: true };
   } catch (err) {
-    return { success: false, error: String(err) };
+    return { success: false, error: messageOf(err) };
   }
 });
 
 ipcMain.handle('auth:unlock', (_event, password: string, policy: RememberPolicy = 'session') => {
-  const { verifier } = loadSecurity();
-  if (!verifier || !verifyPassword(verifier, password)) {
-    return { success: false, error: 'Incorrect master password.' };
-  }
   try {
-    unlockAndStart(password);
-    applyRememberPolicy(password, policy);
+    const result = openWithPassword(password);
+    if (result === 'wrong-password') {
+      return {
+        success: false,
+        error: matchesVerifier(password)
+          ? "This password no longer opens your data. If you changed it recently, use the new one. Otherwise the data file may be damaged, and you can restore a backup."
+          : 'Incorrect master password.',
+      };
+    }
+    startSession();
+    rememberAfterUnlock(password, policy, result === 'opened-verifier-outdated');
     return { success: true };
   } catch (err) {
-    return { success: false, error: String(err) };
+    return { success: false, error: messageOf(err) };
   }
 });
 
@@ -578,28 +645,58 @@ ipcMain.handle('auth:setRememberPolicy', (_event, policy: RememberPolicy) => {
   if (!password) {
     return { success: false, error: 'The database is locked.' };
   }
-  applyRememberPolicy(password, policy);
-  return { success: true };
+  try {
+    applyRememberPolicy(password, policy);
+    return { success: true };
+  } catch (err) {
+    reportSaveFailure("Stay Unlocked couldn't be changed, so the previous setting still applies. Check that your disk isn't full.", err);
+    return { success: false, error: messageOf(err) };
+  }
 });
 
 ipcMain.handle('auth:changePassword', (_event, oldPassword: string, newPassword: string) => {
-  const { verifier } = loadSecurity();
-  if (!verifier || !verifyPassword(verifier, oldPassword)) {
+  if (!isUnlocked()) {
+    return { success: false, error: 'The database is locked.' };
+  }
+  if (oldPassword !== getSessionPassword()) {
     return { success: false, error: 'Current password is incorrect.' };
   }
   if (!newPassword) {
     return { success: false, error: 'New password cannot be empty.' };
   }
+  // Checked before touching the database, so a full disk leaves everything as it was.
+  try {
+    saveSecurity({});
+  } catch (err) {
+    console.error('[Security] security.json is not writable:', err);
+    return { success: false, error: "Your password was not changed, because OneFinance can't save its settings. Check that your disk isn't full." };
+  }
   try {
     rekeyDatabase(newPassword);
-    saveSecurity({ verifier: createVerifier(newPassword) });
+  } catch (err) {
+    console.error('[Security] Password change failed:', err);
+    const error = `Your password was not changed. Check that your disk isn't full, then try again. (${messageOf(err)})`;
+    if (!isUnlocked()) {
+      lockFromMain();
+      // Locking closes the password window, and its message with it.
+      reportSaveFailure(error);
+    }
+    return { success: false, error };
+  }
+  // The database now needs the new password, so this counts as success even if the
+  // rest can't be saved: the next unlock repairs security.json.
+  try {
     // Keep any active remember-window working by re-encrypting the new password
     // (resets the window from now); a 'session' policy stays untouched.
-    applyRememberPolicy(newPassword, loadSecurity().rememberPolicy);
-    return { success: true };
+    applyRememberPolicy(newPassword, loadSecurity().rememberPolicy, true);
   } catch (err) {
-    return { success: false, error: String(err) };
+    reportSaveFailure("Your master password was changed and the new one works, but your security settings couldn't be saved. Check that your disk isn't full.", err);
   }
+  if (!isUnlocked()) {
+    lockFromMain();
+    reportSaveFailure("Your master password was changed, but your data file couldn't be opened again. Unlock with the new password.");
+  }
+  return { success: true };
 });
 
 // Manual / idle lock from the renderer: clear the in-memory passphrase and re-lock
@@ -630,7 +727,7 @@ if (app.isPackaged) {
 
       // The database stays locked until the renderer collects the master password
       // and calls auth:create / auth:unlock — only then do we open it and start the
-      // background tasks (see unlockAndStart). Handlers register now; their DB calls
+      // background tasks (see startSession). Handlers register now; their DB calls
       // throw until unlocked.
       registerIpcHandlers();
 
@@ -647,7 +744,7 @@ if (app.isPackaged) {
     appPreferences = loadPreferences();
 
     // DB stays locked until the renderer unlocks it via auth:create/auth:unlock
-    // (see unlockAndStart). Handlers register now; their DB calls throw until then.
+    // (see startSession). Handlers register now; their DB calls throw until then.
     registerIpcHandlers();
 
     createWindow();

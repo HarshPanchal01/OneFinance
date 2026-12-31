@@ -4,21 +4,33 @@ What each release is for, in order, and how to ship one. Version numbers and sup
 
 ## v2.2.0: security and platform updates
 
-This release touches the database, passwords and backups, so do one change at a time and test each on copies of a v2.1.0 profile. Each step must still open a v2.1.0 database and import v2.0.0 and v2.1.0 backups.
+This release touches the database, passwords and backups, so do one step at a time, each in its own PR, and test each on copies of a v2.1.0 profile. Each step must still open a v2.1.0 database and import v2.0.0 and v2.1.0 backups (see `tests/fixtures/`). No schema change is needed.
 
-1. **Database driver:** `better-sqlite3-multiple-ciphers` 12 → 13. It supports Electron 35 and later, so it can go in before the Electron update.
-   - Its cipher library also changes. Test unlocking, changing the password, locking, and backups.
+1. **Password file and backups (done).** `security.json`, settings, backups and exports are written in one step, and a failed save shows a message. The database decides whether a password is right, so a damaged `security.json` can't lock anyone out. A password change works on a copy that replaces the database once it is checked, so a crash or a full disk can't leave a database that no password opens, which could happen in v2.1.0. Old backups are deleted only after the new one is written.
+2. **Database driver:** `better-sqlite3-multiple-ciphers` 12 → 13. A trial opened, read and rekeyed a v12 database, and v12 could read the result.
+   - Remove the `postinstall` rebuild and set `npmRebuild: false`. The driver now comes prebuilt for every platform, and the rebuild fails.
+   - Ship only the binary each installer needs, without the driver's source code. Otherwise it adds 35 MB.
+   - The driver now also loads in plain Node, so add tests that open the real v2.1.0 files.
+   - Take 13.2.1 if it is stable by then: it recovers better from a password change that fails halfway.
    - Ready-made Linux builds need glibc 2.35 or later (Ubuntu 22.04 or newer). Add that to the README.
-   - The package now includes binaries for every platform. Ship only the one each installer needs.
-2. **Electron:** 39 → 45, or the newest stable version at the time. Support for 39 ended on 2026-05-05; 45 is supported until 2027-04-27. After this, plan an Electron update about every six months.
-   - Electron 45 deprecates the `safeStorage` calls that Stay Unlocked uses, and 46 removes them. Move to the new ones in this release.
-   - From 42, Electron no longer downloads itself during `npm install`. Check CI and the release workflow.
-   - Retest notifications (macOS changed in 42) and file dialogs (default folder changed in 43).
-3. **Remaining `npm audit` findings:** 10 on 2026-12-30, all from Electron and the packaging tools. The Electron update clears its part. The rest needs `electron-builder` 27, which is still in alpha.
-4. **Key derivation:** raise the scrypt cost, and store the settings in each file so older backups still open.
-5. **`security.json`:** write it in one step, so a crash can't leave half a file, and show an error if saving fails, including during a password change.
-6. **Renderer hardening:** add a Content Security Policy, block unexpected navigation and new windows, and only open `https` links externally.
-7. **Linux sandbox:** find out whether the AppImage can run without `--no-sandbox`.
+3. **Electron:** 39 → 45, or the newest stable version at the time. Support for 39 ended on 2026-05-05; 45 is supported until 2027-04-27. After this, plan an Electron update about every six months.
+   - Electron 45 deprecates the `safeStorage` calls that Stay Unlocked uses, and 46 removes them. Move to the async ones, and check that Stay Unlocked still turns itself off on Linux without a keyring.
+   - Remove `openAsHidden`, which no longer exists.
+   - From 42, Electron no longer downloads itself during `npm install`. Check `npm run dev` from a clean install, CI, and the release workflow.
+   - From 43, file dialogs open in Downloads unless they are given a folder, so give them one.
+   - macOS 13 is the new minimum. From 42, macOS only shows notifications from signed apps, so reminders may stop in self-built copies. Log the failure, and test it on a Mac or list it as untested in the release notes.
+4. **`npm audit` findings:** 10 on 2026-12-30. Electron 45 clears two, and raising our own `tar` override to 8 clears one. The other 7 are moderate, only affect the packaging tools, and need `electron-builder` 27, which is still in alpha.
+5. **Key derivation:** raise the scrypt cost from 2^15 to 2^17 and store the settings in each file, with an upper limit, so older backups still open. This protects backups and exports; the database uses SQLCipher's own key derivation. v2.1.0 can't open backups made after this, so say that in the release notes.
+6. **Renderer hardening:** add a Content Security Policy to production builds, block unexpected navigation and new windows, and only open `https` links externally.
+   - The policy blocks the `new Function` in `AmountInput.vue`, so replace that with a small tested parser first.
+   - PrimeVue adds its styles at runtime, so inline styles must stay allowed.
+7. **Linux AppImage:** set `linux.executableArgs` to `[]`, so the app menu entry no longer turns the sandbox off. The launcher still does that on systems that block it. Test on a stock Ubuntu 24.04.
+   - Start on Login saves the AppImage's temporary path, which is gone after the app closes. Save the path of the AppImage file instead.
+   - Say in the README that the AppImage needs `libfuse2`. The newer `electron-builder` format doesn't, but it is still in beta.
+8. **Display:** after the Electron update, so the layout is only checked once.
+   - Make the app 10% larger when the window is about 2400px or wider.
+   - Center the titles of Portfolio Allocation, Sector Diversification and Expense Breakdown above the circle.
+9. **Watchlist:** add a way to hide a stock and to show it again, without deleting its trades. Fully sold stocks can't be removed today. Also leave them out of Portfolio Allocation.
 
 ## v2.3.0: major dependency updates
 
@@ -42,6 +54,7 @@ Not scheduled. Open an issue before starting one.
 
 - Let an import upgrade files from an older schema. **Required before the first schema change after 2.0** (see [DATABASE_MIGRATIONS.md](DATABASE_MIGRATIONS.md)).
 - Refuse to open a database from a newer schema, so going back to an older app version is safe.
+- Show a message when an automatic backup fails. Today it is only logged.
 - Refresh prices and history right after an import.
 - Date the offset of a "don't affect cash" trade on the trade date instead of today.
 - Fetch price history once a day instead of at every 30-minute refresh.

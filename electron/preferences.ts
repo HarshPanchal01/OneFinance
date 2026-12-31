@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
+import { writeFileAtomic } from './atomicFile';
 
 export interface AppPreferences {
   // Hide to the system tray on window close instead of quitting, so background
@@ -38,14 +39,9 @@ export function loadPreferences(): AppPreferences {
   }
 }
 
-export function savePreferences(partial: Partial<AppPreferences>): AppPreferences {
-  const merged = { ...loadPreferences(), ...partial };
-  try {
-    fs.writeFileSync(getPreferencesPath(), JSON.stringify(merged, null, 2), 'utf-8');
-  } catch (err) {
-    console.error('[Preferences] Failed to save preferences:', err);
-  }
-  return merged;
+/** Throws if the file can't be written. */
+export function savePreferences(preferences: AppPreferences): void {
+  writeFileAtomic(getPreferencesPath(), JSON.stringify(preferences, null, 2));
 }
 
 /**

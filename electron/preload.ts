@@ -361,6 +361,10 @@ const electronAPI = {
     ipcRenderer.on("app-locked", callback);
   },
 
+  onSaveFailed: (callback: (message: string) => void) => {
+    ipcRenderer.on("save-failed", (_event, message: string) => callback(message));
+  },
+
   changeMasterPassword: (oldPassword: string, newPassword: string): Promise<{ success: boolean; error?: string }> =>
     ipcRenderer.invoke("auth:changePassword", oldPassword, newPassword),
 

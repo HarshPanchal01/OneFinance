@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
+import { writeFileAtomic } from './atomicFile';
 import type { RememberPolicy } from '@/types';
 
 // Encryption metadata that must live OUTSIDE the encrypted database — it's needed
@@ -33,33 +34,40 @@ function getSecurityPath(): string {
   return path.join(app.getPath('userData'), 'security.json');
 }
 
-export function loadSecurity(): SecurityConfig {
+/**
+ * A missing or damaged file counts as empty. Throws if there is a file that can't be read
+ * right now, because then it may still hold a remembered key.
+ */
+export function readSecurity(): SecurityConfig {
+  let raw: string;
   try {
-    const raw = fs.readFileSync(getSecurityPath(), 'utf-8');
+    raw = fs.readFileSync(getSecurityPath(), 'utf-8');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return { ...DEFAULTS };
+    throw err;
+  }
+  try {
     return { ...DEFAULTS, ...JSON.parse(raw) };
   } catch {
     return { ...DEFAULTS };
   }
 }
 
-export function saveSecurity(partial: Partial<SecurityConfig>): SecurityConfig {
-  const merged = { ...loadSecurity(), ...partial };
+export function loadSecurity(): SecurityConfig {
   try {
-    fs.writeFileSync(getSecurityPath(), JSON.stringify(merged, null, 2), 'utf-8');
+    return readSecurity();
   } catch (err) {
-    console.error('[Security] Failed to save security config:', err);
+    console.error('[Security] Could not read security.json:', err);
+    return { ...DEFAULTS };
   }
-  return merged;
 }
 
+/** Throws if the file can't be written, or can't be read and so would lose its other values. */
+export function saveSecurity(partial: Partial<SecurityConfig>): void {
+  writeFileAtomic(getSecurityPath(), JSON.stringify({ ...readSecurity(), ...partial }, null, 2));
+}
+
+/** Throws if the file can't be deleted. */
 export function clearSecurity(): void {
-  try {
-    fs.rmSync(getSecurityPath(), { force: true });
-  } catch (err) {
-    console.error('[Security] Failed to clear security config:', err);
-  }
-}
-
-export function hasMasterPassword(): boolean {
-  return loadSecurity().verifier !== null;
+  fs.rmSync(getSecurityPath(), { force: true });
 }
