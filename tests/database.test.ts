@@ -48,6 +48,25 @@ describe("a database made by v2.1.0", () => {
     }
   });
 
+  it("keeps the stocks that are hidden from the watchlist", () => {
+    unlock(PASSWORD);
+    expect(db.getHiddenSymbols()).toEqual([]);
+    db.setHiddenSymbols(["TSLA", "BRK-B"]);
+    db.lockDatabase();
+    unlock(PASSWORD);
+    expect(db.getHiddenSymbols()).toEqual(["TSLA", "BRK-B"]);
+  });
+
+  it("has nothing left of a holding that was bought and sold in fractions", () => {
+    unlock(PASSWORD);
+    const holding = db.createInvestmentHolding({ ...db.getInvestmentHoldings()[0], symbol: "NEW", quantity: 0 });
+    const trade = { holdingId: holding.id, date: "2026-01-02", price: 10, fees: 0 };
+    db.createInvestmentTransaction({ ...trade, type: "buy", quantity: 0.1 });
+    db.createInvestmentTransaction({ ...trade, type: "buy", quantity: 0.2 });
+    db.createInvestmentTransaction({ ...trade, type: "sell", quantity: 0.3 });
+    expect(db.getInvestmentHoldings().find((h) => h.symbol === "NEW")?.quantity).toBe(0);
+  });
+
   it("is refused with a wrong password and left unchanged", () => {
     const before = fs.readFileSync(dbFile);
     expect(() => db.openDatabase("another password")).toThrow(db.WrongPasswordError);

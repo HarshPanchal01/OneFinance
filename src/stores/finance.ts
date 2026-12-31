@@ -95,6 +95,8 @@ export const useFinanceStore = defineStore("finance", () => {
 
   // Investment State
   const investmentHoldings = ref<InvestmentHolding[]>([]);
+  // Symbols the user hid from the dashboard's watchlist
+  const hiddenSymbols = ref<string[]>([]);
   const investmentTransactions = ref<InvestmentTransaction[]>([]);
   const investmentDividends = ref<InvestmentDividend[]>([]);
   const investmentHistory = ref<InvestmentHistory[]>([]);
@@ -266,6 +268,8 @@ export const useFinanceStore = defineStore("finance", () => {
 
       // Load auto-categorization rules
       await fetchCategorizationRules();
+
+      await fetchHiddenSymbols();
 
       databaseVersion.value = await window.electronAPI.getDatabaseVersion();
 
@@ -1088,6 +1092,21 @@ export const useFinanceStore = defineStore("finance", () => {
 
   async function fetchInvestmentHistory(accountId: number) {
     investmentHistory.value = await window.electronAPI.getInvestmentHistory(accountId);
+  }
+
+  async function fetchHiddenSymbols() {
+    hiddenSymbols.value = await window.electronAPI.getHiddenSymbols();
+  }
+
+  /** Hides stocks from the dashboard's watchlist. Their trades are not affected. */
+  async function setHiddenSymbols(symbols: string[]) {
+    hiddenSymbols.value = symbols;
+    try {
+      await window.electronAPI.setHiddenSymbols(symbols);
+    } catch (e) {
+      console.error("[Store] Failed to save the hidden watchlist stocks:", e);
+      await fetchHiddenSymbols();
+    }
   }
 
   async function addInvestmentHolding(data: Omit<InvestmentHolding, 'id'>) {
@@ -2137,6 +2156,9 @@ export const useFinanceStore = defineStore("finance", () => {
       }
       await fetchCategorizationRules();
 
+      const importedHidden = data.hiddenSymbols ?? [];
+      await setHiddenSymbols(isReplace ? importedHidden : [...new Set([...hiddenSymbols.value, ...importedHidden])]);
+
       // Imported fxRates target the EXPORTER-time user currency, which may not be
       // this machine's — force a full re-derive against the current one (a failed
       // fetch here self-heals via the refresh-cycle recompute)
@@ -2273,6 +2295,8 @@ export const useFinanceStore = defineStore("finance", () => {
     fetchInvestmentHoldings,
     fetchInvestmentTransactions,
     fetchInvestmentHistory,
+    hiddenSymbols,
+    setHiddenSymbols,
     addInvestmentHolding,
     editInvestmentHolding,
     removeInvestmentHolding,

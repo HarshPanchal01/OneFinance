@@ -1846,6 +1846,15 @@ export function setMeta(key: string, value: string): void {
   db.prepare("INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
 }
 
+/** Symbols the user hid from the dashboard's watchlist. */
+export function getHiddenSymbols(): string[] {
+  return JSON.parse(getMeta("hiddenSymbols") ?? "[]");
+}
+
+export function setHiddenSymbols(symbols: string[]): void {
+  setMeta("hiddenSymbols", JSON.stringify(symbols));
+}
+
 export function getDatabaseVersion(): number {
   try {
     const row = db.prepare("SELECT version FROM version LIMIT 1").get() as { version: number } | undefined;
@@ -2362,6 +2371,8 @@ export function createInvestmentTransaction(data: Omit<InvestmentTransaction, 'i
   } else if (data.type === 'sell') {
     newQuantity -= data.quantity;
   }
+  // 0.1 + 0.2 - 0.3 is not exactly 0, and a sold holding must not stay behind as 0.0%.
+  if (Math.abs(newQuantity) < 1e-9) newQuantity = 0;
 
   db.prepare("UPDATE investment_holdings SET quantity = ? WHERE id = ?").run(newQuantity, data.holdingId);
 

@@ -89,6 +89,7 @@ export function useDataManagement() {
     const budgetsValue = await window.electronAPI.getBudgets();
     const goalsValue = await window.electronAPI.getSavingsGoals();
     const categorizationRulesValue = await window.electronAPI.getCategorizationRules();
+    const hiddenSymbolsValue = await window.electronAPI.getHiddenSymbols();
     const databaseVersion = toRaw(store.databaseVersion);
     const investmentHoldingsValue = toRaw(store.investmentHoldings);
     
@@ -133,6 +134,7 @@ export function useDataManagement() {
       budgets: budgetsValue,
       goals: goalsValue,
       categorizationRules: categorizationRulesValue,
+      hiddenSymbols: hiddenSymbolsValue,
     };
 
     const timestamp = new Date().toDateString();

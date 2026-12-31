@@ -20,7 +20,7 @@ This release touches the database, passwords and backups, so do one step at a ti
    - Start on Login saved the AppImage's temporary path, so it never worked. It now saves the path of the AppImage file and follows it to a new version.
    - The README says that the AppImage needs `libfuse2`. The newer `electron-builder` format doesn't, but it is still in beta.
 8. **Display (done).** Everything is 10% larger in windows from 2420px wide. The titles of Portfolio Allocation, Sector Diversification and Expense Breakdown are centered above the circle. The sidebar scrolls by itself in a small window instead of making the whole page scroll.
-9. **Watchlist:** add a way to hide a stock and to show it again, without deleting its trades. Fully sold stocks can't be removed today. Also leave them out of Portfolio Allocation.
+9. **Watchlist (done).** A stock can be hidden from the dashboard's watchlist and shown again. Its trades stay. Fully sold stocks, which couldn't be removed before, are also left out of Portfolio Allocation.
 
 ## v2.3.0: major dependency updates
 
