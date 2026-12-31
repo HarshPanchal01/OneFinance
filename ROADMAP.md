@@ -2,20 +2,6 @@
 
 What each release is for, in order, and how to ship one. Version numbers and support dates were checked on 2026-12-30, so check them again before starting a release.
 
-## v2.1.0: layout, dates and docs (in progress)
-
-Branch `release/2.1.0`, PR #231. No changes to the schema, encryption, auth or backups.
-
-- [x] Update dependencies within their current major version, and group Dependabot updates
-- [x] Use the local day everywhere, instead of the UTC day
-- [x] Capture dividends when the app is opened every day, and add "Check dividends" to find missed ones
-- [x] File exchange rates under the correct day in summer
-- [x] Rename "YTD" to "Last 12 Months" and show exactly 12
-- [x] Keep the original dates of cash adjustments on import
-- [x] Make the layout use the space on large and small windows
-- [x] Bring the docs in line with the code, and retake the README screenshots
-- [ ] Release
-
 ## v2.2.0: security and platform updates
 
 This release touches the database, passwords and backups, so do one change at a time and test each on copies of a v2.1.0 profile. Each step must still open a v2.1.0 database and import v2.0.0 and v2.1.0 backups.
@@ -87,5 +73,6 @@ Replace `X.Y.Z` with the version. Releases are built from the release branch, no
 
 ## Released
 
+- **v2.1.0** (2026-12-31): layout that uses the space on large and small windows, local-day date fixes, missed dividends fixed plus "Check dividends", "Last 12 Months" instead of "YTD", and updated docs. Full list in the [release notes](https://github.com/HarshPanchal01/OneFinance/releases/tag/v2.1.0).
 - **v2.0.0** (2026-07-12): database encryption with a master password, lock on idle, encrypted backups, dashboard redesign, budgets, savings goals, dividends, multi-currency holdings, spending calendar, auto-categorization rules, command palette, and custom shortcuts. Full list in the [release notes](https://github.com/HarshPanchal01/OneFinance/releases/tag/v2.0.0).
 - **v1.1.0** (2026-04-20) and **v1.0.0** (2026-01-24)
