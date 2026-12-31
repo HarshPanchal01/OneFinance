@@ -1,4 +1,4 @@
-import { Account, AccountType, Budget, SavingsGoal, CategorizationRule, Category, CreateTransactionInput, LedgerMonth, SearchOptions, TransactionWithCategory, MonthlyTrend, DailyTransactionSum, RecurringTransaction, InvestmentHolding, InvestmentTransaction, InvestmentDividend, InvestmentHistory, FxRate, PriceAlert, RememberPolicy } from "@/types";
+import { Account, AccountType, Budget, SavingsGoal, CategorizationRule, Category, CreateTransactionInput, LedgerMonth, SearchOptions, TransactionWithCategory, MonthlyTrend, DailyTransactionSum, RecurringTransaction, InvestmentHolding, InvestmentTransaction, InvestmentDividend, InvestmentHistory, MissedDividend, FxRate, PriceAlert, RememberPolicy } from "@/types";
 import type { BackupSettings } from "./backup";
 import type { AppPreferences } from "./preferences";
 import { ipcRenderer, contextBridge } from "electron";
@@ -53,9 +53,11 @@ const electronAPI = {
     ipcRenderer.invoke("db:getHoldingActivity", holdingId),
   syncDividends: (userCurrency: string): Promise<{ created: number; earliestByAccount: Record<number, string> }> =>
     ipcRenderer.invoke("investments:syncDividends", userCurrency),
+  findMissedDividends: (userCurrency: string): Promise<{ missed: MissedDividend[]; failedSymbols: string[] }> =>
+    ipcRenderer.invoke("investments:findMissedDividends", userCurrency),
 
-  adjustAccountCash: (accountId: number, amount: number, notes: string): Promise<any> =>
-    ipcRenderer.invoke("db:adjustAccountCash", accountId, amount, notes),
+  adjustAccountCash: (accountId: number, amount: number, notes: string, date?: string): Promise<any> =>
+    ipcRenderer.invoke("db:adjustAccountCash", accountId, amount, notes, date),
 
   getInvestmentHistory: (accountId: number): Promise<InvestmentHistory[]> =>
     ipcRenderer.invoke("db:getInvestmentHistory", accountId),

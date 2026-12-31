@@ -185,6 +185,13 @@ export async function getAssetProfile(symbol: string) {
   }
 }
 
+// The day a candle belongs to on its own exchange. Yahoo stamps daily FX candles at
+// London midnight, which in summer is 23:00 UTC the evening before, so reading the
+// UTC day files every summer rate a day early.
+function exchangeDayFormatter(timeZone?: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: timeZone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' });
+}
+
 /**
  * Fetch historical daily closing prices
  */
@@ -210,10 +217,11 @@ export async function getHistoricalPrices(symbol: string, period1: string | Date
     }, { validateResult: false }) as any;
     // chart() reports the series currency in meta; LSE symbols come through in pence.
     const native = result?.meta?.currency;
+    const exchangeDay = exchangeDayFormatter(result?.meta?.exchangeTimezoneName);
     return (result?.quotes ?? [])
       .filter((q: any) => q?.date && q.close != null)
       .map((q: any) => ({
-        date: new Date(q.date).toISOString().split('T')[0],
+        date: exchangeDay.format(new Date(q.date)),
         close: fromPence(q.close as number, native) as number,
       }));
   } catch (error) {

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, nextTick, ref, watch } from "vue"
 import { useFinanceStore } from "@/stores/finance";
 import { useSettingsStore } from "@/stores/settings";
 import { useFormatter } from "@/composables/useFormatter";
+import ChartCardHeader from "@/views/insights/components/ChartCardHeader.vue";
 import { getDateRange, getMonthName, isExpenseLike, toIsoDateString } from "@/utils";
 
 const store = useFinanceStore();
@@ -13,7 +14,7 @@ const GAP = 4; // px, between cells (single source: fed to the grid styles below
 const LABEL_W = 40; // px, weekday label column (single source: fed to styles below)
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-// Reactive "today" that rolls over at midnight, so the YTD window, the today
+// Reactive "today" that rolls over at midnight, so the 12-month window, the today
 // ring and the year list stay correct when the view is left open across days.
 const today = ref(new Date());
 let midnightTimer: number | undefined;
@@ -34,13 +35,13 @@ const availableYears = computed(() => {
   return Array.from(years).sort((a, b) => b - a);
 });
 
-// 'YTD' = trailing 12 months (the app-wide YTD convention) or a calendar year.
-const selectedRange = ref<string>("YTD");
+// 'last12Months' or a calendar year.
+const selectedRange = ref<string>("last12Months");
 
 const rangeBounds = computed(() => {
   const t = today.value;
-  if (selectedRange.value === "YTD") {
-    const { startDate, endDate } = getDateRange("ytd");
+  if (selectedRange.value === "last12Months") {
+    const { startDate, endDate } = getDateRange("last12Months");
     return { start: startDate, end: endDate };
   }
   const year = Number(selectedRange.value);
@@ -239,40 +240,35 @@ function onDayClick(cell: DayCell) {
 
 <template>
   <div class="flex flex-col h-full">
-    <div class="relative flex items-center justify-end mb-4 min-h-[32px]">
-      <span
-        v-if="rangeTotal > 0"
-        class="hidden sm:inline absolute left-0 text-sm text-gray-400"
-      >
-        Total
+    <ChartCardHeader title="Spending Calendar">
+      <template #left>
         <span
-          class="font-semibold text-gray-600 dark:text-gray-300"
-          :class="{ 'privacy-blur': settingsStore.privacyMode }"
-        >{{ formatCurrency(rangeTotal) }}</span>
-      </span>
-
-      <h3 class="xl:absolute xl:left-1/2 xl:-translate-x-1/2 font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap text-sm lg:text-base flex-1 xl:flex-none text-center">
-        Spending Calendar
-      </h3>
-
-      <div class="z-10">
-        <select
-          v-model="selectedRange"
-          class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none cursor-pointer"
+          v-if="rangeTotal > 0"
+          class="text-sm text-gray-400 whitespace-nowrap"
         >
-          <option value="YTD">
-            YTD
-          </option>
-          <option
-            v-for="year in availableYears"
-            :key="year"
-            :value="year.toString()"
-          >
-            {{ year }}
-          </option>
-        </select>
-      </div>
-    </div>
+          Total
+          <span
+            class="font-semibold text-gray-600 dark:text-gray-300"
+            :class="{ 'privacy-blur': settingsStore.privacyMode }"
+          >{{ formatCurrency(rangeTotal) }}</span>
+        </span>
+      </template>
+      <select
+        v-model="selectedRange"
+        class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none cursor-pointer"
+      >
+        <option value="last12Months">
+          Last 12 Months
+        </option>
+        <option
+          v-for="year in availableYears"
+          :key="year"
+          :value="year.toString()"
+        >
+          {{ year }}
+        </option>
+      </select>
+    </ChartCardHeader>
 
     <div
       ref="wrapEl"

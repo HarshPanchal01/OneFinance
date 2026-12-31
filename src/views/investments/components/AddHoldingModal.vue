@@ -5,7 +5,7 @@ import DatePicker from 'primevue/datepicker';
 import { useFormatter } from '@/composables/useFormatter';
 import AmountInput from '@/components/AmountInput.vue';
 import { useSettingsStore } from '@/stores/settings';
-import { tradeCashImpact } from '@/utils';
+import { TRADE_OFFSET_NOTES, tradeCashImpact } from '@/utils';
 
 const props = defineProps<{
   accountId: number | null;
@@ -137,7 +137,7 @@ async function submit() {
       if (!form.affectCash && newTx) {
         // Offset the cash subtracted by the buy, at the rate captured on the row
         const totalCost = -tradeCashImpact(newTx);
-        await window.electronAPI.adjustAccountCash(props.accountId, totalCost, "Historical Book Value Addition");
+        await window.electronAPI.adjustAccountCash(props.accountId, totalCost, TRADE_OFFSET_NOTES.newHolding);
         await store.fetchAccounts();
       }
     }

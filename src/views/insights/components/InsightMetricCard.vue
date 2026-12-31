@@ -47,6 +47,7 @@ const toggle = (event: Event) => {
       </div>
       <div>
         <InsightTimeRangeSelector
+          compact
           :model-value="modelValue"
           :custom-range="customRange"
           @update:model-value="$emit('update:modelValue', $event)"

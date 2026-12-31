@@ -26,6 +26,33 @@ export function toIsoDateString(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+// new Date("YYYY-MM-DD") means UTC midnight, which is still the previous day
+// anywhere west of Greenwich. Read stored dates through these helpers instead.
+function parseIsoDate(date: string): Date {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+export function isoYear(date: string): number {
+  return parseIsoDate(date).getFullYear();
+}
+
+export function addDaysIso(date: string, days: number): string {
+  const d = parseIsoDate(date);
+  d.setDate(d.getDate() + days);
+  return toIsoDateString(d);
+}
+
+export function eachDayIso(from: string, to: string): string[] {
+  const days: string[] = [];
+  for (let day = from; day <= to; day = addDaysIso(day, 1)) days.push(day);
+  return days;
+}
+
+export function formatDayLabel(date: string): string {
+  return parseIsoDate(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
 export function formatDate(dateString: string, locale = 'en-US'): string {
   if (!dateString) return '';
   const date = new Date(dateString);
@@ -352,8 +379,10 @@ export function getDateRange(range: string, transactions?: TransactionWithCatego
     startDate = new Date(now.getFullYear(), 0, 1);
     endDate = new Date(now.getFullYear(), 11, 31);
     endDate.setHours(23, 59, 59, 999);
-  } else if (range === 'ytd') {
-    startDate = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
+  } else if (range === 'last12Months') {
+    // Counted from tomorrow so today's date isn't included twice (this year and last)
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    startDate = new Date(tomorrow.getFullYear() - 1, tomorrow.getMonth(), tomorrow.getDate());
   } else if (range === 'allTime') {
     startDate = new Date(0); 
     
@@ -525,7 +554,7 @@ export function getTimeRangeLabel(range: string, customRange?: DateRange): strin
     case 'last6Months': return 'last 6 months';
     case 'lastYear': return 'last year';
     case 'thisYear': return 'this year (projected)';
-    case 'ytd': return 'last 12 months (YTD)';
+    case 'last12Months': return 'last 12 months';
     case 'allTime': return 'all time history';
     case 'custom':
     case 'custom_edit': 
@@ -578,6 +607,12 @@ export function tradeCashImpact(tx: Pick<InvestmentTransaction, "type" | "quanti
   if (tx.type === "buy") return -(tx.quantity * tx.price + tx.fees) * rate;
   return (tx.quantity * tx.price - tx.fees) * rate;
 }
+
+// Notes on the cash offsets the app writes itself for trades that shouldn't affect cash.
+export const TRADE_OFFSET_NOTES = {
+  newHolding: "Historical Book Value Addition",
+  trade: "Historical Transaction Adjustment",
+};
 
 // Cash a dividend added to the account in USER currency (amount is native,
 // converted at the captured pay-date fxRate; null = 1). Always an inflow.

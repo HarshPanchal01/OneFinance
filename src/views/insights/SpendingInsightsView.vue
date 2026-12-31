@@ -16,6 +16,7 @@ import NetWorthChart from "@/views/insights/components/charts/NetWorthChart.vue"
 import SpendingHeatmapChart from "@/views/insights/components/charts/SpendingHeatmapChart.vue";
 import InsightMetricCard from "@/views/insights/components/InsightMetricCard.vue";
 import InsightTimeRangeSelector from "@/views/insights/components/InsightTimeRangeSelector.vue";
+import ChartCardHeader from "@/views/insights/components/ChartCardHeader.vue";
 
 const store = useFinanceStore();
 const { formatCurrency } = useFormatter();
@@ -25,7 +26,7 @@ const { formatCurrency } = useFormatter();
 // ===============================================
 
 onMounted(async () => {
-  // Ensure trends are loaded matching the default 'YTD'
+  // Ensure trends are loaded matching the default 'last12Months'
   await store.fetchRollingMonthlyTrends();
   await store.fetchNetWorthTrend();
 
@@ -47,8 +48,8 @@ const savingsTimeRange = ref<string>('thisMonth');
 const avgSpendTimeRange = ref<string>('thisMonth');
 const netCashFlowTimeRange = ref<string>('thisMonth');
 const expenseBreakdownTimeRange = ref<string>('thisMonth');
-const cashFlowOption = ref<string>('YTD');
-const netWorthOption = ref<string>('YTD');
+const cashFlowOption = ref<string>('last12Months');
+const netWorthOption = ref<string>('last12Months');
 
 // Custom Date Ranges (Actual used for metrics)
  
@@ -62,7 +63,7 @@ const expenseBreakdownCustomDate = ref<any>(null);
 
 // Watcher for cashFlowOption
 watch(cashFlowOption, async (newVal) => {
-    if (newVal === 'YTD') {
+    if (newVal === 'last12Months') {
         await store.fetchRollingMonthlyTrends();
     } else {
         await store.fetchMonthlyTrends(parseInt(newVal));
@@ -120,7 +121,7 @@ const availableYears = computed(() => {
     </header>
 
     <!-- Metrics Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 shrink-0">
       <!-- Savings Rate -->
       <InsightMetricCard
         v-model:model-value="savingsTimeRange"
@@ -144,7 +145,7 @@ const availableYears = computed(() => {
       <InsightMetricCard
         v-model:model-value="avgSpendTimeRange"
         v-model:custom-range="avgSpendCustomDate"
-        title="Average Daily Spend"
+        title="Avg. Daily Spend"
         :value="formatCurrency(avgDailySpend)"
         value-class="text-gray-800 dark:text-white"
         border-class="border-primary-500"
@@ -163,7 +164,6 @@ const availableYears = computed(() => {
       <InsightMetricCard
         v-model:model-value="netCashFlowTimeRange"
         v-model:custom-range="netCashFlowCustomDate"
-        class="md:col-span-2 lg:col-span-1"
         title="Net Cash Flow"
         :value="formatCurrency(netCashFlow)"
         :value-class="netCashFlow >= 0 ? 'text-income' : 'text-expense'"
@@ -180,107 +180,107 @@ const availableYears = computed(() => {
       </InsightMetricCard>
     </div>
 
-    <!-- Charts Row 1 -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <!-- Both chart rows share the spare window height; the minimums keep them readable
+         (and the page scrolling) in small windows. Charts sit in absolute wrappers so
+         their own size never pushes a row taller. -->
+    <div class="flex-auto shrink-0 grid grid-cols-1 lg:grid-cols-2 gap-4">
       <!-- Cash Flow -->
-      <div class="card p-4">
-        <div class="relative flex items-center justify-end mb-4 min-h-[32px]">
-          <!-- Custom Legend (Left) -->
-          <div class="hidden xl:flex flex-row gap-4 absolute left-0">
-            <div class="flex items-center gap-1.5">
-              <div class="w-2.5 h-1.5 rounded-sm bg-income shrink-0" />
-              <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider">Income</span>
+      <div class="card p-4 flex flex-col min-h-[338px]">
+        <ChartCardHeader title="Cash Flow">
+          <template #left>
+            <div class="flex gap-4">
+              <div class="flex items-center gap-1.5">
+                <div class="w-2.5 h-1.5 rounded-sm bg-income shrink-0" />
+                <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider">Income</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <div class="w-2.5 h-1.5 rounded-sm bg-expense shrink-0" />
+                <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider">Expenses</span>
+              </div>
             </div>
-            <div class="flex items-center gap-1.5">
-              <div class="w-2.5 h-1.5 rounded-sm bg-expense shrink-0" />
-              <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap">Expenses</span>
-            </div>
-          </div>
-
-          <h3 class="xl:absolute xl:left-1/2 xl:-translate-x-1/2 font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap text-sm lg:text-base flex-1 xl:flex-none text-center">
-            Cash Flow
-          </h3>
-
-          <div class="z-10">
-            <select
-              v-model="cashFlowOption"
-              class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none cursor-pointer"
+          </template>
+          <select
+            v-model="cashFlowOption"
+            class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none cursor-pointer"
+          >
+            <option value="last12Months">
+              Last 12 Months
+            </option>
+            <option
+              v-for="year in availableYears"
+              :key="year"
+              :value="year.toString()"
             >
-              <option value="YTD">
-                YTD
-              </option>
-              <option
-                v-for="year in availableYears"
-                :key="year"
-                :value="year.toString()"
-              >
-                {{ year }}
-              </option>
-            </select>
+              {{ year }}
+            </option>
+          </select>
+        </ChartCardHeader>
+        <div class="relative flex-1">
+          <div class="absolute inset-0">
+            <CashFlowChart />
           </div>
-        </div>
-        <div class="h-64">
-          <CashFlowChart />
         </div>
       </div>
 
       <!-- Net Worth Trend -->
-      <div class="card p-4 flex flex-col">
-        <div class="relative flex items-center justify-end mb-4 min-h-[32px]">
-          <h3 class="xl:absolute xl:left-1/2 xl:-translate-x-1/2 font-semibold text-gray-700 dark:text-gray-200 whitespace-nowrap text-sm lg:text-base flex-1 xl:flex-none text-center">
-            Net Worth Trend
-          </h3>
-          <div class="z-10">
-            <select
-              v-model="netWorthOption"
-              class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none cursor-pointer"
+      <div class="card p-4 flex flex-col min-h-[338px]">
+        <ChartCardHeader title="Net Worth Trend">
+          <select
+            v-model="netWorthOption"
+            class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none cursor-pointer"
+          >
+            <option value="last12Months">
+              Last 12 Months
+            </option>
+            <option
+              v-for="year in availableYears"
+              :key="year"
+              :value="year.toString()"
             >
-              <option value="YTD">
-                YTD
-              </option>
-              <option
-                v-for="year in availableYears"
-                :key="year"
-                :value="year.toString()"
-              >
-                {{ year }}
-              </option>
-            </select>
+              {{ year }}
+            </option>
+          </select>
+        </ChartCardHeader>
+        <div class="relative flex-1">
+          <div class="absolute inset-0">
+            <NetWorthChart :option="netWorthOption" />
           </div>
-        </div>
-        <div class="h-64">
-          <NetWorthChart :option="netWorthOption" />
         </div>
       </div>
     </div>
 
-    <!-- Charts Row 2 (fills the remaining viewport height on lg+). The breakdown
-         card needs 3/7 below ~1792px: narrower can't hold the fixed 256px pie +
-         legend at the 1280px minimum window without clipping. -->
-    <div class="grid grid-cols-1 lg:grid-cols-7 gap-4 lg:flex-1 min-h-0">
+    <!-- Side by side only from 1680px: a year of calendar cells needs about 870px. -->
+    <div class="flex-auto shrink-0 grid grid-cols-1 min-[1680px]:grid-cols-3 min-[2200px]:grid-cols-7 gap-4">
       <!-- Expense Breakdown -->
-      <div class="card p-4 lg:col-span-3 min-[1792px]:col-span-2 flex flex-col relative min-h-0">
-        <div class="absolute top-4 right-4 z-20">
+      <div class="card p-4 flex flex-col min-h-[338px] min-[2200px]:col-span-2">
+        <ChartCardHeader title="Expense Breakdown">
           <InsightTimeRangeSelector
             v-model:model-value="expenseBreakdownTimeRange"
             v-model:custom-range="expenseBreakdownCustomDate"
+            compact
           />
+        </ChartCardHeader>
+        <div class="relative flex-1">
+          <div class="absolute inset-0">
+            <ExpenseBreakdownChart
+              :breakdown="expenseBreakdownData"
+              :time-range="expenseBreakdownTimeRange"
+              :custom-range="getCustomRangeObj(expenseBreakdownCustomDate)"
+            />
+          </div>
         </div>
-        <div class="flex-1">
-          <ExpenseBreakdownChart
-            :breakdown="expenseBreakdownData"
-            :time-range="expenseBreakdownTimeRange"
-            :custom-range="getCustomRangeObj(expenseBreakdownCustomDate)"
-          />
-        </div>
-        <div class="text-xs text-gray-400 mt-auto pt-4 pl-1">
+        <div class="text-xs text-gray-400 pt-3 pl-1 shrink-0">
           Based on {{ getTimeRangeLabel(expenseBreakdownTimeRange, getCustomRangeObj(expenseBreakdownCustomDate)) }}
         </div>
       </div>
 
       <!-- Spending Calendar Heatmap -->
-      <div class="card p-4 lg:col-span-4 min-[1792px]:col-span-5 flex flex-col min-h-0">
-        <SpendingHeatmapChart />
+      <div class="card p-4 flex min-h-[260px] min-[1680px]:col-span-2 min-[2200px]:col-span-5">
+        <div class="relative flex-1">
+          <div class="absolute inset-0">
+            <SpendingHeatmapChart />
+          </div>
+        </div>
       </div>
     </div>
   </div>

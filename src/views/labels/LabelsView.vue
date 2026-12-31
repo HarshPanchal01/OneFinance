@@ -345,7 +345,7 @@ async function moveRule(index: number, delta: number) {
     </div>
 
     <div
-      class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-4"
+      class="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-4"
     >
       <div
         v-for="accountType in store.accountTypes"

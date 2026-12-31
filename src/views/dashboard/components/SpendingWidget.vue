@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useFinanceStore } from "@/stores/finance";
 import { useSettingsStore } from "@/stores/settings";
 import { useFormatter } from "@/composables/useFormatter";
+import { useFitCount } from "@/composables/useFitCount";
 import { getExpenseBreakdownForRange, getDateRange, toIsoDateString } from "@/utils";
 import type { SearchOptions } from "@/types";
 
@@ -35,16 +36,25 @@ const breakdown = computed(() =>
 );
 const spendTotal = computed(() => breakdown.value.reduce((sum, c) => sum + c.total, 0));
 
+// Tall cards list more rows: at least 6 categories and 3 goals, then whatever fits.
+const listArea = ref<HTMLElement | null>(null);
+const MIN_CATEGORIES = 6;
+const MIN_GOALS = 3;
+const GOALS_HEADING_ROWS = 1;
+const fitCount = useFitCount(listArea, 52, 12, MIN_CATEGORIES + MIN_GOALS + GOALS_HEADING_ROWS);
+
 // A few savings goals, closest to complete first — a forward-looking counterpart
 // to the (backward-looking) spending list in the same card.
-const goals = computed(() =>
-  [...store.goalProgress].sort((a, b) => b.pct - a.pct).slice(0, 3)
-);
+const goals = computed(() => {
+  const room = fitCount.value - GOALS_HEADING_ROWS - Math.min(breakdown.value.length, MIN_CATEGORIES);
+  return [...store.goalProgress].sort((a, b) => b.pct - a.pct).slice(0, Math.max(MIN_GOALS, Math.min(room, 5)));
+});
 
 // Unified rows: top categories by spend, each annotated with its budget (if set)
 // so a single list shows both "where money went" and "vs my limit".
-const rows = computed(() =>
-  breakdown.value.slice(0, 6).map((c) => {
+const rows = computed(() => {
+  const goalRows = goals.value.length > 0 ? goals.value.length + GOALS_HEADING_ROWS : 0;
+  return breakdown.value.slice(0, Math.max(MIN_CATEGORIES, fitCount.value - goalRows)).map((c) => {
     const budget = c.categoryId != null
       ? store.budgets.find((b) => b.categoryId === c.categoryId)
       : undefined;
@@ -62,16 +72,16 @@ const rows = computed(() =>
         ? (limit > 0 ? (c.total / limit) * 100 : 0)
         : (spendTotal.value > 0 ? (c.total / spendTotal.value) * 100 : 0),
     };
-  })
-);
+  });
+});
 </script>
 
 <template>
-  <div class="card p-5 flex flex-col h-full">
+  <div class="card fit-card p-4 2xl:p-5 flex flex-col h-full">
     <div class="flex items-center justify-between mb-4 shrink-0 gap-2">
-      <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+      <h2 class="text-sm 2xl:text-base whitespace-nowrap font-semibold text-gray-900 dark:text-white">
         Top Spending
-        <span class="text-xs font-normal text-gray-400 dark:text-gray-500">· This month</span>
+        <span class="hide-below-290 text-xs font-normal text-gray-400 dark:text-gray-500">· This month</span>
       </h2>
       <button
         class="btn-view-all shrink-0"
@@ -81,7 +91,10 @@ const rows = computed(() =>
       </button>
     </div>
 
-    <div class="flex-1 min-h-0 overflow-y-auto -mr-3 pr-3">
+    <div
+      ref="listArea"
+      class="slim-scroll flex-1 min-h-0 overflow-y-auto -mr-3 pr-3"
+    >
       <div
         v-if="rows.length === 0 && goals.length === 0"
         class="h-full flex flex-col items-center justify-center py-6 text-gray-500 dark:text-gray-400"
@@ -107,7 +120,7 @@ const rows = computed(() =>
             <div class="flex items-center justify-between gap-2">
               <span class="inline-flex items-center gap-2 min-w-0">
                 <span
-                  class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                  class="hide-below-290 w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
                   :style="{ backgroundColor: row.color + '20' }"
                 >
                   <i
@@ -126,7 +139,7 @@ const rows = computed(() =>
                 <span :class="{ 'privacy-blur': settingsStore.privacyMode }">{{ formatCurrency(row.total) }}</span>
                 <span
                   v-if="row.limit != null"
-                  class="text-xs font-normal text-gray-400 dark:text-gray-500"
+                  class="hide-below-290 ml-1 text-xs font-normal text-gray-400 dark:text-gray-500"
                 >/ {{ formatCurrency(row.limit) }}</span>
               </span>
             </div>
@@ -160,7 +173,7 @@ const rows = computed(() =>
             >
               <div class="flex items-center justify-between gap-2">
                 <span class="inline-flex items-center gap-2 min-w-0">
-                  <span class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-primary-500/15">
+                  <span class="hide-below-290 w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-primary-500/15">
                     <i
                       :class="['pi', goal.reached ? 'pi-check-circle' : 'pi-flag']"
                       class="text-primary-500"
@@ -173,7 +186,7 @@ const rows = computed(() =>
                 </span>
                 <span class="text-sm font-semibold shrink-0 text-gray-900 dark:text-white">
                   <span :class="{ 'privacy-blur': settingsStore.privacyMode }">{{ formatCurrency(goal.currentSaved) }}</span>
-                  <span class="text-xs font-normal text-gray-400 dark:text-gray-500">/ {{ formatCurrency(goal.targetAmount) }}</span>
+                  <span class="hide-below-290 ml-1 text-xs font-normal text-gray-400 dark:text-gray-500">/ {{ formatCurrency(goal.targetAmount) }}</span>
                 </span>
               </div>
               <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">

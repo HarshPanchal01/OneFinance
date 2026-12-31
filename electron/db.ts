@@ -3,6 +3,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { app } from "electron";
 import { Account, AccountType, Budget, SavingsGoal, CategorizationRule, Category, CreateTransactionInput, LedgerMonth, SearchOptions, Transaction, TransactionWithCategory, MonthlyTrend, DailyTransactionSum, RecurringTransaction, InvestmentHolding, InvestmentTransaction, InvestmentDividend, InvestmentHistory, isProtectedCategoryName, isProtectedAccountTypeName } from "@/types";
+import { toIsoDateString } from "@/utils";
 import { migrateDatabase } from "./migration";
 
 export const databaseVersion = 2.0;
@@ -1257,7 +1258,7 @@ export function searchTransactions(
       params.push(fromDate, toDate);
     } else {
       // From date to today
-      const today = new Date().toISOString().split('T')[0];
+      const today = toIsoDateString(new Date());
       sql += " AND t.date BETWEEN ? AND ?";
       params.push(fromDate, today);
     }
@@ -1547,9 +1548,8 @@ export function updateTransactionsAccount(ids: number[], accountId: number): boo
 export function getRollingMonthlyTrends(): MonthlyTrend[] {
   const now = new Date();
 
-  // 13 months inclusive: Current Month back to Same Month Last Year
-  // Start Date: 1st of (Current Month - 12)
-  const startDate = new Date(now.getFullYear(), now.getMonth() - 12, 1);
+  // 12 months including the current one
+  const startDate = new Date(now.getFullYear(), now.getMonth() - 11, 1);
   // End Date: Last day of Current Month
   const endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 
@@ -1574,8 +1574,7 @@ export function getRollingMonthlyTrends(): MonthlyTrend[] {
   const trends: MonthlyTrend[] = [];
   const ptr = new Date(startDate);
   
-  // Loop 13 times
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < 12; i++) {
      const y = ptr.getFullYear();
      const m = ptr.getMonth() + 1;
      const yearStr = y.toString();
@@ -2308,8 +2307,8 @@ export function createInvestmentHistoryEntry(accountId: number, totalValue: numb
   }
 }
 
-export function adjustAccountCash(accountId: number, amount: number, notes: string): any {
-  const today = new Date().toISOString().split('T')[0];
+// `date` is only passed by an import, which keeps each adjustment's original day.
+export function adjustAccountCash(accountId: number, amount: number, notes: string, date = toIsoDateString(new Date())): any {
   const type = amount >= 0 ? 'income' : 'expense';
 
   const stmt = db.prepare(`
@@ -2319,7 +2318,7 @@ export function adjustAccountCash(accountId: number, amount: number, notes: stri
 
   const result = stmt.run(
     accountId,
-    today,
+    date,
     Math.abs(amount),
     type,
     notes

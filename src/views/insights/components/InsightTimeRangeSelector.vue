@@ -8,15 +8,16 @@ const props = defineProps<{
   customRange: any;
   // Optional override of the preset list (e.g. the dashboard uses a shorter set).
   options?: { value: string; label: string }[];
+  compact?: boolean;
 }>();
 
 const defaultOptions = [
   { value: "thisMonth", label: "This Month" },
   { value: "last3Months", label: "Last 3 Months" },
   { value: "last6Months", label: "Last 6 Months" },
+  { value: "last12Months", label: "Last 12 Months" },
   { value: "lastYear", label: "Last Year" },
   { value: "thisYear", label: "This Year" },
-  { value: "ytd", label: "YTD" },
   { value: "allTime", label: "All Time" },
   { value: "custom", label: "Custom" },
 ];
@@ -132,7 +133,8 @@ function onDatePickerHide() {
     />
     <select
       :value="localValue"
-      class="text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-3 py-1.5 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none cursor-pointer min-w-[7rem] z-10 relative"
+      class="border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none cursor-pointer z-10 relative"
+      :class="compact ? 'text-xs px-2 py-1' : 'text-sm px-3 py-1.5 min-w-[7rem]'"
       @change="onSelectChange"
     >
       <option

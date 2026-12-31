@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, computed, toRaw } from "vue";
 import { useSettingsStore } from "@/stores/settings";
-import { closeOnOrBefore, computeGoalProjection, dividendCashImpact, getCustomRangeObj, getExpenseBreakdownForRange, getMetricsForRange, getPreviousDateRange, isExpenseLike, toIsoDateString, tradeCashImpact, type ImportData } from "@/utils";
+import { addDaysIso, closeOnOrBefore, computeGoalProjection, dividendCashImpact, eachDayIso, getCustomRangeObj, getExpenseBreakdownForRange, getMetricsForRange, getPreviousDateRange, isExpenseLike, isoYear, toIsoDateString, tradeCashImpact, type ImportData } from "@/utils";
 import { compareRules, nextRulePriority } from "@/rules";
 import type {
   Budget,
@@ -22,6 +22,7 @@ import type {
   InvestmentTransaction,
   InvestmentDividend,
   InvestmentHistory,
+  MissedDividend,
   PriceAlert,
 } from "@/types";
 
@@ -466,7 +467,7 @@ export const useFinanceStore = defineStore("finance", () => {
 
     try {
       // Fetch Global Data
-      await fetchRecentTransactions(5); // Ensure recent list is up to date
+      await fetchRecentTransactions(); // Ensure recent list is up to date
       await refreshDashboardData(); // Refresh dashboard KPIs / Top Spending
       await fetchTransactions(); // All transactions
       await fetchPeriodSummarySync(); // Global summary
@@ -855,10 +856,7 @@ export const useFinanceStore = defineStore("finance", () => {
     let result = await window.electronAPI.getTransactions(ledgerMonth);
 
     if (yearOnly && !ledgerMonth) {
-      result = result.filter(t => {
-        const d = new Date(t.date);
-        return d.getFullYear() === yearOnly;
-      });
+      result = result.filter(t => isoYear(t.date) === yearOnly);
     }
 
     console.log(`[Store] Fetched ${result.length} transactions`);
@@ -866,7 +864,7 @@ export const useFinanceStore = defineStore("finance", () => {
     transactions.value = result;
   }
 
-  async function fetchRecentTransactions(limit: number) {
+  async function fetchRecentTransactions(limit = 25) {
     recentTransactions.value = await window.electronAPI.getTransactions(
       null,
       limit
@@ -908,7 +906,7 @@ export const useFinanceStore = defineStore("finance", () => {
 
 
     // Refresh Data
-    await fetchRecentTransactions(5);
+    await fetchRecentTransactions();
     await refreshDashboardData();
 
     // Only update main list if it matches current filter (Global or Specific Period)
@@ -960,7 +958,7 @@ export const useFinanceStore = defineStore("finance", () => {
         }
       }
 
-      await fetchRecentTransactions(5); // Update dashboard list
+      await fetchRecentTransactions(); // Update dashboard list
       await refreshDashboardData();
       await fetchPeriodSummarySync(); // Refresh summary
 
@@ -975,7 +973,7 @@ export const useFinanceStore = defineStore("finance", () => {
     const success = await window.electronAPI.deleteTransaction(id);
     if (success) {
       transactions.value = transactions.value.filter((t) => t.id !== id);
-      await fetchRecentTransactions(5); // Update dashboard list
+      await fetchRecentTransactions(); // Update dashboard list
       await refreshDashboardData();
       await fetchPeriodSummarySync(); // Refresh summary
 
@@ -997,7 +995,7 @@ export const useFinanceStore = defineStore("finance", () => {
       if (success) {
         const idSet = new Set(safeIds);
         transactions.value = transactions.value.filter((t) => !idSet.has(t.id));
-        await fetchRecentTransactions(5); // Update dashboard list
+        await fetchRecentTransactions(); // Update dashboard list
         await refreshDashboardData();
         await fetchPeriodSummarySync(); // Refresh summary
 
@@ -1033,7 +1031,7 @@ export const useFinanceStore = defineStore("finance", () => {
             await searchTransactions(toRaw(transactionFilter.value));
           }
         }
-        await fetchRecentTransactions(5);
+        await fetchRecentTransactions();
         await refreshDashboardData();
         await fetchPeriodSummarySync();
         // Refresh trends
@@ -1061,7 +1059,7 @@ export const useFinanceStore = defineStore("finance", () => {
         if (isSearching.value && transactionFilter.value) {
           await searchTransactions(toRaw(transactionFilter.value));
         }
-        await fetchRecentTransactions(5);
+        await fetchRecentTransactions();
         await refreshDashboardData();
         await fetchPeriodSummarySync();
         // Refresh trends
@@ -1251,7 +1249,23 @@ export const useFinanceStore = defineStore("finance", () => {
     investmentDividends.value.reduce((sum, d) => sum + dividendCashImpact(d), 0)
   );
 
-  async function refreshInvestmentPrices(options?: { rebuildHistory?: boolean }) {
+  function findMissedDividends() {
+    return window.electronAPI.findMissedDividends(settingsStore.currency);
+  }
+
+  // Saves the chosen rows, then recalculates each account's history from its
+  // earliest one so past portfolio values include the extra cash.
+  async function addMissedDividends(rows: MissedDividend[]) {
+    const backfillFrom: Record<number, string> = {};
+    for (const { holdingId, accountId, date, perShare, amount, currency, fxRate } of rows) {
+      await window.electronAPI.createInvestmentDividend({ holdingId, date, perShare, amount, currency, fxRate, source: 'auto' });
+      if (!backfillFrom[accountId] || date < backfillFrom[accountId]) backfillFrom[accountId] = date;
+    }
+    await fetchAccounts();
+    await refreshInvestmentPrices({ backfillFrom });
+  }
+
+  async function refreshInvestmentPrices(options?: { rebuildHistory?: boolean; backfillFrom?: Record<number, string> }) {
     if (investmentHoldings.value.length === 0) return;
 
     // Self-heal stored trade fxRates before anything reads them (the backfill
@@ -1266,10 +1280,13 @@ export const useFinanceStore = defineStore("finance", () => {
     // Auto-capture dividends before balances/backfill read them (once per
     // symbol per day inside Main). Newly inserted dates can predate existing
     // history — extend each account's backfill window back to them.
-    let dividendBackfillStart: Record<number, string> = {};
+    const dividendBackfillStart: Record<number, string> = { ...options?.backfillFrom };
     try {
       const divSync = await window.electronAPI.syncDividends(settingsStore.currency);
-      dividendBackfillStart = divSync.earliestByAccount;
+      for (const [id, date] of Object.entries(divSync.earliestByAccount)) {
+        const start = dividendBackfillStart[Number(id)];
+        if (!start || date < start) dividendBackfillStart[Number(id)] = date;
+      }
     } catch (e) {
       console.error("[Store] Dividend sync failed:", e);
     }
@@ -1282,12 +1299,8 @@ export const useFinanceStore = defineStore("finance", () => {
       // Note: alerts are evaluated every day including weekends so 24/7 markets
       // (crypto) are covered. Closed markets (stocks) self-suppress — price is
       // static, so the percent change is ~0 and nothing fires.
-      const todayStr = new Date().toISOString().split('T')[0];
-      const isoDaysAgo = (n: number) => {
-        const d = new Date();
-        d.setDate(d.getDate() - n);
-        return d.toISOString().split('T')[0];
-      };
+      const todayStr = toIsoDateString(new Date());
+      const isoDaysAgo = (n: number) => addDaysIso(todayStr, -n);
       const alertQueue: PriceAlert[] = [];
 
       for (const quote of quotes) {
@@ -1382,7 +1395,7 @@ export const useFinanceStore = defineStore("finance", () => {
       await refreshFxRates();
       await fetchAccounts();
 
-      const today = new Date().toISOString().split('T')[0];
+      const today = toIsoDateString(new Date());
 
       // Record history for each investment account
       const investmentAccounts = accounts.value.filter(a => {
@@ -1436,17 +1449,14 @@ export const useFinanceStore = defineStore("finance", () => {
         // history (e.g. the first sync backfills years) — recompute from there
         const divStart = acc.id != null ? dividendBackfillStart[acc.id] : undefined;
         if (divStart && divStart < startDateStr) startDateStr = divStart;
+        // v2.0.0 used the UTC day, so an evening run could leave a row dated
+        // tomorrow; without this cap, today would be skipped until then.
+        if (startDateStr > today) startDateStr = today;
         
         // We re-calculate the last recorded day anyway to ensure it has latest prices
         if (startDateStr < oldestRequiredDate) oldestRequiredDate = startDateStr;
         
-        const missingDates = [];
-        const current = new Date(startDateStr);
-        while (current.toISOString().split('T')[0] <= today) {
-          missingDates.push(current.toISOString().split('T')[0]);
-          current.setDate(current.getDate() + 1);
-        }
-        datesByAccount.set(acc.id, missingDates);
+        datesByAccount.set(acc.id, eachDayIso(startDateStr, today));
       }
 
       if (datesByAccount.size > 0) {
@@ -1455,8 +1465,8 @@ export const useFinanceStore = defineStore("finance", () => {
          const priceMap = new Map<string, {date: string, close: number}[]>();
          
          for (const sym of uniqueSymbols) {
-            // Only fetch from the oldestRequiredDate
-            const history = await window.electronAPI.getHistoricalPrices(sym, oldestRequiredDate, today);
+            // Start a week early so a first day on a closed market still has a prior close
+            const history = await window.electronAPI.getHistoricalPrices(sym, addDaysIso(oldestRequiredDate, -7), today);
             history.sort((a, b) => a.date.localeCompare(b.date));
             priceMap.set(sym, history);
          }
@@ -2062,7 +2072,8 @@ export const useFinanceStore = defineStore("finance", () => {
         await window.electronAPI.adjustAccountCash(
           mappedAccountId,
           adj.type === 'expense' ? -adj.amount : adj.amount,
-          adj.notes
+          adj.notes,
+          adj.date
         );
       }
 
@@ -2270,6 +2281,8 @@ export const useFinanceStore = defineStore("finance", () => {
     editInvestmentDividend,
     removeInvestmentDividend,
     refreshInvestmentPrices,
+    findMissedDividends,
+    addMissedDividends,
     addTransaction,
     editTransaction,
     removeTransaction,

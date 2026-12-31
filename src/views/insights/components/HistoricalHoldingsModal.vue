@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue';
 import { useFinanceStore } from '@/stores/finance';
 import { useFormatter } from '@/composables/useFormatter';
-import { dividendCashImpact, formatDate, tradeCashImpact } from '@/utils';
+import { addDaysIso, dividendCashImpact, formatDate, toIsoDateString, tradeCashImpact } from '@/utils';
 
 const props = defineProps<{
   date: string;
@@ -140,7 +140,7 @@ watch(() => props.date, async (newDate) => {
 
   // Fetch prices for symbols at newDate
   const finalHoldings = [];
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = toIsoDateString(new Date());
   
   for (const [symbol, data] of uniqueSymbols.entries()) {
       let price = 0;
@@ -158,9 +158,7 @@ watch(() => props.date, async (newDate) => {
               price = history[0].close;
           } else {
               // If the market was closed exactly on this day, we should fetch a 5 day window and get the closest.
-              const datePast = new Date(newDate);
-              datePast.setDate(datePast.getDate() - 5);
-              const pastHistory = await window.electronAPI.getHistoricalPrices(symbol, datePast.toISOString().split('T')[0], newDate);
+              const pastHistory = await window.electronAPI.getHistoricalPrices(symbol, addDaysIso(newDate, -5), newDate);
               if (pastHistory && pastHistory.length > 0) {
                   // Get the last one
                   pastHistory.sort((a,b) => a.date.localeCompare(b.date));

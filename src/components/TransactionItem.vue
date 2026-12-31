@@ -4,11 +4,13 @@ import type { TransactionWithCategory } from "@/types";
 import { useFinanceStore } from "@/stores/finance";
 import { useSettingsStore } from "@/stores/settings";
 import { useFormatter } from "@/composables/useFormatter";
+import { formatDayLabel, isoYear } from "@/utils";
 
 const props = defineProps<{
   transaction: TransactionWithCategory;
   selectable?: boolean;
   selected?: boolean;
+  compact?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -21,6 +23,12 @@ const emit = defineEmits<{
 const store = useFinanceStore();
 const settingsStore = useSettingsStore();
 const { formatCurrency, formatDate } = useFormatter();
+// Compact rows drop the year, except for dates outside the current one.
+const dateLabel = computed(() => {
+  const { date } = props.transaction;
+  const isThisYear = isoYear(date) === new Date().getFullYear();
+  return props.compact && isThisYear ? formatDayLabel(date) : formatDate(date);
+});
 const isExpense = computed(() => props.transaction.type === "expense" || (props.transaction.type === "transfer" && props.transaction.isExpenseTransfer));
 const isIncome = computed(() => props.transaction.type === "income" || (props.transaction.type === "transfer" && props.transaction.isIncomeTransfer));
 const isTransfer = computed(() => props.transaction.type === "transfer" && !props.transaction.isExpenseTransfer && !props.transaction.isIncomeTransfer);
@@ -63,6 +71,7 @@ const transferToAccountName = computed(() => {
         <div
           class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
           :class="[
+            compact ? 'hide-below-340' : '',
             isIncome ? 'bg-income-light dark:bg-income/20' : '',
             isExpense ? 'bg-expense-light dark:bg-expense/20' : '',
             isTransfer ? 'bg-primary-100 dark:bg-primary-900/20' : ''
@@ -81,10 +90,13 @@ const transferToAccountName = computed(() => {
           </p>
           <p class="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-1 truncate">
             <template v-if="transaction.type === 'transfer'">
-              <span>Transfer</span>
-              <span class="mx-0.5 shrink-0">•</span>
+              <template v-if="!compact">
+                <span>Transfer</span>
+                <span class="mx-0.5 shrink-0">•</span>
+              </template>
               <button
                 class="hover:text-primary-500 hover:underline transition-colors cursor-pointer truncate"
+                :class="{ 'shrink-0 max-w-[45%]': compact }"
                 @click.stop="emit('edit-account', transaction.accountId)"
               >
                 {{ accountName }}
@@ -97,26 +109,35 @@ const transferToAccountName = computed(() => {
                 {{ transferToAccountName }}
               </button>
               <template v-if="transaction.isExpenseTransfer || transaction.isIncomeTransfer">
-                <span class="mx-0.5 shrink-0">•</span>
-                <span class="truncate">{{ transaction.categoryName || "Uncategorized" }}</span>
+                <span
+                  class="mx-0.5 shrink-0"
+                  :class="{ 'hide-below-440': compact }"
+                >•</span>
+                <!-- When space runs out, the category shortens before the account names do -->
+                <span
+                  class="truncate shrink-[1000]"
+                  :class="{ 'hide-below-440': compact }"
+                >{{ transaction.categoryName || "Uncategorized" }}</span>
               </template>
             </template>
             <template v-else>
-              <span class="truncate">{{ transaction.categoryName || "Uncategorized" }}</span>
+              <span class="truncate shrink-[1000]">{{ transaction.categoryName || "Uncategorized" }}</span>
               <span
                 v-if="accountName"
                 class="mx-0.5 shrink-0"
+                :class="{ 'hide-below-340': compact }"
               >•</span>
               <button
                 v-if="accountName"
                 class="hover:text-primary-500 hover:underline transition-colors cursor-pointer truncate"
+                :class="{ 'hide-below-340': compact }"
                 @click.stop="emit('edit-account', transaction.accountId)"
               >
                 {{ accountName }}
               </button>
             </template>
             <span class="mx-0.5 shrink-0">•</span>
-            <span class="shrink-0">{{ formatDate(transaction.date) }}</span>
+            <span class="shrink-0">{{ dateLabel }}</span>
           </p>
         </div>
       </div>

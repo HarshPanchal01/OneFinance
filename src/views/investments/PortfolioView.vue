@@ -8,6 +8,7 @@ import TransactionHoldingModal from './components/TransactionHoldingModal.vue';
 import TradeHistoryModal from './components/TradeHistoryModal.vue';
 import PriceAlertModal from './components/PriceAlertModal.vue';
 import AdjustCashModal from './components/AdjustCashModal.vue';
+import MissedDividendsModal from './components/MissedDividendsModal.vue';
 import ConfirmationModal from '@/components/ConfirmationModal.vue';
 import { useFormatter } from '@/composables/useFormatter';
 import { useHighlight } from '@/composables/useHighlight';
@@ -68,6 +69,8 @@ const historyIsCash = ref(false);
 const showAdjustCashModal = ref(false);
 const adjustCashAccountId = ref<number | null>(null);
 const adjustCashCurrentValue = ref(0);
+
+const showMissedDividendsModal = ref(false);
 
 const showPriceAlertModal = ref(false);
 const priceAlertHolding = ref<InvestmentHolding | null>(null);
@@ -251,10 +254,19 @@ function getAccountCashBalance(accountId: number) {
             Current Investments Value
           </p>
           <p
-            v-if="store.totalDividends > 0"
+            v-if="store.investmentHoldings.length > 0"
             class="text-xs text-violet-500 dark:text-violet-400 font-medium mt-0.5"
           >
-            <span :class="{ 'privacy-blur': settingsStore.privacyMode }">{{ formatCurrency(store.totalDividends) }}</span> in dividends earned
+            <template v-if="store.totalDividends > 0">
+              <span :class="{ 'privacy-blur': settingsStore.privacyMode }">{{ formatCurrency(store.totalDividends) }}</span> in dividends earned ·
+            </template>
+            <button
+              class="underline underline-offset-2 hover:text-violet-600 dark:hover:text-violet-300 transition-colors"
+              title="Look for dividends that were never recorded"
+              @click="showMissedDividendsModal = true"
+            >
+              Check dividends
+            </button>
           </p>
         </div>
       </div>
@@ -556,6 +568,11 @@ function getAccountCashBalance(accountId: number) {
       :current-cash="adjustCashCurrentValue"
       @close="showAdjustCashModal = false"
       @saved="() => { showAdjustCashModal = false; store.fetchAccounts(); }"
+    />
+
+    <MissedDividendsModal
+      v-if="showMissedDividendsModal"
+      @close="showMissedDividendsModal = false"
     />
 
     <PriceAlertModal

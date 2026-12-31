@@ -108,7 +108,7 @@ export interface InvestmentHolding {
   alertDailyNotified?: string | null;
   alertWeeklyNotified?: string | null;
   alertMonthlyNotified?: string | null;
-  // Last date dividend auto-sync ran for this holding (once-per-day guard)
+  // Last day dividend auto-sync has checked for this holding (always a finished day)
   divSyncedThrough?: string | null;
 }
 
@@ -152,6 +152,20 @@ export interface InvestmentDividend {
   currency?: string | null;  // null = entered as user currency
   fxRate?: number | null;    // pay-date rate to user currency; null = 1
   source: 'auto' | 'manual';
+}
+
+// A dividend Yahoo lists for a day the holding was owned, with no matching record.
+export interface MissedDividend {
+  holdingId: number;
+  accountId: number;
+  symbol: string;
+  date: string;
+  perShare: number;
+  amount: number;            // native
+  currency: string | null;
+  fxRate: number | null;
+  // An entry that may already account for it, so adding it could count it twice
+  overlap: { kind: 'dividend' | 'cash'; date: string } | null;
 }
 
 export interface InvestmentHistory {

@@ -52,9 +52,9 @@ function amountClass(type: string): string {
 </script>
 
 <template>
-  <div class="card p-5 flex flex-col h-full">
+  <div class="card fit-card p-4 2xl:p-5 flex flex-col h-full">
     <div class="flex items-center justify-between mb-4 shrink-0">
-      <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+      <h2 class="text-sm 2xl:text-base whitespace-nowrap font-semibold text-gray-900 dark:text-white">
         Upcoming Bills
       </h2>
       <button
@@ -65,7 +65,7 @@ function amountClass(type: string): string {
       </button>
     </div>
 
-    <div class="flex-1 min-h-0 overflow-y-auto -mr-3 pr-3">
+    <div class="slim-scroll flex-1 min-h-0 overflow-y-auto -mr-3 pr-3">
       <div
         v-if="upcoming.length === 0"
         class="h-full flex flex-col items-center justify-center py-6 text-gray-500 dark:text-gray-400"
@@ -87,7 +87,7 @@ function amountClass(type: string): string {
           @click="emit('open-recurring', bill.id)"
         >
           <div
-            class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+            class="hide-below-290 w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
             :style="{ backgroundColor: bill.color + '20' }"
           >
             <i
@@ -105,7 +105,7 @@ function amountClass(type: string): string {
                 class="pi pi-bell text-xs text-primary-400 shrink-0"
               />
             </div>
-            <p class="text-sm text-gray-500 dark:text-gray-400">
+            <p class="text-sm text-gray-500 dark:text-gray-400 truncate">
               {{ dueLabel(bill.nextRunDate) }}
             </p>
           </div>

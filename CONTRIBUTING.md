@@ -37,7 +37,8 @@ New backend capability = a handler in `electron/ipc.ts` (or `main.ts` for window
 | `rememberPolicy.ts` | Stay-unlocked expiry logic (pure, unit-tested) |
 | `secureExport.ts` | Encrypted export/import envelope |
 | `backup.ts` | Automated backup scheduling, rotation, settings |
-| `finance.ts` | Yahoo Finance quotes, FX rates, dividends (all calls batched/cached — keep API usage frugal) |
+| `finance.ts` | Yahoo Finance quotes, price history, FX rates, dividends (all calls batched/cached — keep API usage frugal) |
+| `dividendSync.ts` | Dividend auto-capture and the scan for missed dividends |
 | `preferences.ts` | `app-preferences.json` (tray, login, auto-lock, locale) |
 
 ### Renderer (`src/`)
@@ -69,6 +70,10 @@ npm install
 npm run dev   # Vite dev server + Electron with hot-reload
 ```
 
+Dev mode keeps its data in its own `one-finance-dev` folder, separate from the installed app. Create any master password, then import `test_data.json` (made-up data) from Settings to have something to work with. A locally built package uses the same folder as the installed app, so back up your data before running one.
+
+More detail on each feature is in [CLAUDE.md](CLAUDE.md), on the insights views in [INSIGHTS_CONTEXT.md](INSIGHTS_CONTEXT.md), and on upcoming releases in [ROADMAP.md](ROADMAP.md).
+
 ## Available Scripts
 
 | Command | Description |
@@ -82,7 +87,7 @@ npm run dev   # Vite dev server + Electron with hot-reload
 
 ## Database Changes
 
-Schema changes must go through the **sequential migration system** in `electron/migration.ts` — never alter a table ad hoc. A schema change means adding a numbered migration step (so existing users' databases upgrade in order) *and* updating `initializeDatabase()` in `electron/db.ts` (so fresh databases are created in the final shape). Any feature that adds persisted data must also round-trip through the encrypted export/import (`src/composables/useDataManagement.ts` + `electron/backup.ts`), tolerating older exports where the data is absent.
+Schema changes must go through the **sequential migration system** in `electron/migration.ts` — never alter a table ad hoc. A schema change means adding a numbered migration step (so existing users' databases upgrade in order) *and* updating `initializeDatabase()` in `electron/db.ts` (so fresh databases are created in the final shape). Any feature that adds persisted data must also round-trip through the encrypted export/import (`src/composables/useDataManagement.ts` + `electron/backup.ts`), tolerating older exports where the data is absent. Read [DATABASE_MIGRATIONS.md](DATABASE_MIGRATIONS.md) first: it has the full steps and the pitfalls.
 
 ## Coding Conventions
 
@@ -90,8 +95,9 @@ Schema changes must go through the **sequential migration system** in `electron/
 - **Imports:** Always the `@` alias (`@/components/...`) — never relative paths.
 - **Styling:** Tailwind utility classes first; PrimeVue for complex widgets. Support dark mode (`dark:` variant) in anything you touch.
 - **Modals:** Never `window.confirm`/`window.alert` (they block the main process loop) — use `ConfirmationModal.vue` / `ErrorModal.vue`.
-- **Dates:** Use `toIsoDateString` / `getDateRange` from `src/utils.ts` for anything sent to the backend (prevents UTC off-by-one-day bugs).
-- **Charts:** Always wrap `src/components/AppChart.vue`; chart data transformation lives in chart components, not views.
+- **Dates:** Use the helpers in `src/utils.ts` (`toIsoDateString`, `getDateRange`, `addDaysIso`, …). Never use `new Date("YYYY-MM-DD")` or `toISOString()` for a local day: both work in UTC and can give the wrong day.
+- **Charts:** Always wrap `src/components/AppChart.vue`; chart data transformation lives in chart components, not views. Use `PieWithLegend.vue` for pies and doughnuts.
+- **Layout:** Check changes at 1280×720 (the minimum), 1920×1080 and 2560×1440.
 - **Async:** All DB operations are async; wrap store actions in try/catch.
 - **External APIs:** Keep Yahoo Finance usage frugal — batch quotes, cache historical data once per day, no per-row calls.
 - **Comments:** Only when the *why* is non-obvious. No docstrings, no "what" comments.
@@ -99,9 +105,9 @@ Schema changes must go through the **sequential migration system** in `electron/
 
 ## Branch & PR Workflow
 
-1. Active development targets the current **release branch** (e.g. `release/2.0.0`), not `main` — `main` tracks the latest published release. Branch off the release branch:
+1. Active development targets the current **release branch** (`release/X.Y.Z`; see [ROADMAP.md](ROADMAP.md) for which one), not `main` — `main` tracks the latest published release. Branch off the release branch:
    ```bash
-   git checkout release/2.0.0
+   git checkout release/X.Y.Z
    git checkout -b 123-short-issue-title
    ```
    Branch names follow `<issue-number>-<kebab-summary>`.
