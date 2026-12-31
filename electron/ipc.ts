@@ -364,8 +364,8 @@ export function registerIpcHandlers(): void {
   // INVESTMENT HANDLERS
   // ============================================
 
-  ipcMain.handle("db:getInvestmentHoldings", async (_event, accountId?: number) => {
-    return getInvestmentHoldings(accountId);
+  ipcMain.handle("db:getInvestmentHoldings", async () => {
+    return getInvestmentHoldings();
   });
 
   ipcMain.handle("db:createInvestmentHolding", async (_event, data: Omit<InvestmentHolding, 'id'>) => {

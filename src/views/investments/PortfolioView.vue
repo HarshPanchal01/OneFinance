@@ -107,10 +107,8 @@ function openAddHolding(accountId: number) {
 
 async function handleHoldingAdded() {
   showAddHoldingModal.value = false;
-  if (selectedAccountId.value) {
-    await store.fetchInvestmentHoldings(selectedAccountId.value);
-    await store.fetchAccounts();
-  }
+  await store.fetchInvestmentHoldings();
+  await store.fetchAccounts();
 }
 
 function openTransactionModal(holding: InvestmentHolding, type: 'buy' | 'sell') {

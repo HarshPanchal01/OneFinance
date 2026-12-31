@@ -9,8 +9,8 @@ const electronAPI = {
   // INVESTMENT
   // ============================================
 
-  getInvestmentHoldings: (accountId?: number): Promise<InvestmentHolding[]> =>
-    ipcRenderer.invoke("db:getInvestmentHoldings", accountId),
+  getInvestmentHoldings: (): Promise<InvestmentHolding[]> =>
+    ipcRenderer.invoke("db:getInvestmentHoldings"),
 
   createInvestmentHolding: (data: Omit<InvestmentHolding, 'id'>): Promise<InvestmentHolding> =>
     ipcRenderer.invoke("db:createInvestmentHolding", data),
