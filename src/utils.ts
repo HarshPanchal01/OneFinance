@@ -172,7 +172,7 @@ export function verifyImportData(
 
     if (dbVersion === undefined) {
       console.log("Import data is missing databaseVersion (v1.x export)");
-      return { success: false, reason: "The backup file is from an older version of OneFinance (v1.x). Please update the older app to v2.0+ and re-export your data." };
+      return { success: false, reason: "This file was exported by OneFinance 1.x and can't be imported. Only files from version 2.0 or later can." };
     }
 
     if (dbVersion > currentDatabaseVersion) {

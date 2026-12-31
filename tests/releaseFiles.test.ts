@@ -30,6 +30,14 @@ describe.each(["v2.0.0", "v2.1.0"])("a backup made by %s", (version) => {
   });
 });
 
+it("an export made by 1.x is refused, without advice that can't work", () => {
+  const data: ImportData = { accounts: [], transactions: [], categories: [], accountTypes: [], ledgerYears: [] };
+  const { success, reason } = verifyImportData(data, 2.0);
+  expect(success).toBe(false);
+  expect(reason).toContain("1.x");
+  expect(reason).not.toMatch(/re-export|update/i);
+});
+
 it("the security.json made by v2.1.0 still checks its password", () => {
   const { verifier } = JSON.parse(read("v2.1.0", "security.json"));
   expect(verifyPassword(verifier, PASSWORD)).toBe(true);
