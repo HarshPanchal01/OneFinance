@@ -17,7 +17,6 @@
     "url": "https://github.com/HarshPanchal01/OneFinance/issues"
   },
   "scripts": {
-    "postinstall": "electron-builder install-app-deps",
     "dev": "vite",
     "build": "vue-tsc && vite build && electron-builder",
     "preview": "vite preview",
@@ -33,7 +32,7 @@
   },
   "dependencies": {
     "@primevue/themes": "^4.5.4",
-    "better-sqlite3-multiple-ciphers": "^12.11.1",
+    "better-sqlite3-multiple-ciphers": "^13.2.0",
     "chart.js": "^4.6.4",
     "pinia": "^3.0.4",
     "primeicons": "^7.0.0",
@@ -42,7 +41,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.20.8",
     "@vitejs/plugin-vue": "^6.1.2",
     "@vue/compiler-sfc": "^3.5.39",

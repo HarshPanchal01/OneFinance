@@ -137,6 +137,9 @@ XDG_CONFIG_HOME="$(mktemp -d)" npm run dev    # Linux
 
 Create any master password, then import `test_data.json` (made-up data) from Settings. Verify UI changes in the running app before closing an issue.
 
+### Database Driver & Packaging
+`better-sqlite3-multiple-ciphers` comes prebuilt for every platform and works in Electron and plain Node alike, so there is no rebuild step (`npmRebuild: false`). Each platform section in `electron-builder.json` has its own `files` filter that ships only that platform's binary. The filter must keep `package.json` as a pattern to include, or the whole project folder is packed (`tests/packaging.test.ts`). `tests/database.test.ts` runs the real driver on copies of released files.
+
 ### Module Format & Config
 The project is **CommonJS** — `package.json` has **no `"type": "module"`**, and the Electron main is bundled to `dist-electron/main.js` as CJS, so adding `"type": "module"` would break the build/runtime. ESM-syntax tool configs are therefore named `.mjs`: `postcss.config.mjs`, `eslint.config.mjs`. `tailwind.config.js` stays `.js` (Tailwind loads it via its own ESM-aware loader).
 

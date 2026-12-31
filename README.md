@@ -150,7 +150,7 @@ Download the latest version from the [Releases](https://github.com/HarshPanchal0
 | OS | Install |
 |---|---|
 | **Windows** | Download and run the `.exe` installer. |
-| **Linux** | Download the `.AppImage`, make it executable (`chmod +x`), and run it. |
+| **Linux** | Download the `.AppImage`, make it executable (`chmod +x`), and run it. Needs glibc 2.34 or later (Ubuntu 22.04, Debian 12, Fedora 35, or newer). |
 | **macOS** | No prebuilt binaries — clone the repository and [build from source](#development) (`npm run dist:mac`). |
 
 ## Development
