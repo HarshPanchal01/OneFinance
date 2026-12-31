@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useFinanceStore } from "@/stores/finance";
 import { useFormatter } from "@/composables/useFormatter";
 
@@ -41,6 +41,21 @@ const watchlist = computed(() => {
     });
 });
 
+const showHidden = ref(false);
+const isHidden = (symbol: string) => store.hiddenSymbols.includes(symbol);
+const hiddenRows = computed(() => watchlist.value.filter((item) => isHidden(item.symbol)));
+const rows = computed(() => [
+  ...watchlist.value.filter((item) => !isHidden(item.symbol)),
+  ...(showHidden.value ? hiddenRows.value : []),
+]);
+
+async function toggleHidden(symbol: string) {
+  await store.setHiddenSymbols(
+    isHidden(symbol) ? store.hiddenSymbols.filter((s) => s !== symbol) : [...store.hiddenSymbols, symbol]
+  );
+  if (hiddenRows.value.length === 0) showHidden.value = false;
+}
+
 function changeClass(change: number | null): string {
   if (change == null || change === 0) return "text-gray-400 dark:text-gray-500";
   return change > 0 ? "text-income" : "text-expense";
@@ -68,12 +83,12 @@ function changeText(change: number | null): string {
 
     <div class="slim-scroll flex-1 min-h-0 overflow-y-auto -mr-3 pr-3">
       <div
-        v-if="watchlist.length === 0"
+        v-if="rows.length === 0"
         class="h-full flex flex-col items-center justify-center py-6 text-gray-500 dark:text-gray-400"
       >
         <i class="pi pi-chart-line text-3xl text-gray-300 dark:text-gray-600 mb-2" />
         <p class="text-sm">
-          No holdings yet
+          {{ hiddenRows.length > 0 ? "Every stock is hidden" : "No holdings yet" }}
         </p>
       </div>
 
@@ -82,12 +97,15 @@ function changeText(change: number | null): string {
         class="space-y-2"
       >
         <li
-          v-for="item in watchlist"
+          v-for="item in rows"
           :key="item.symbol"
-          class="flex items-center justify-between gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
+          class="group relative flex items-center justify-between gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
           @click="emit('view-investments', item.symbol)"
         >
-          <div class="min-w-0">
+          <div
+            class="min-w-0"
+            :class="{ 'opacity-50': isHidden(item.symbol) }"
+          >
             <p class="text-sm font-semibold text-gray-800 dark:text-gray-100 truncate">
               {{ item.symbol }}
             </p>
@@ -95,7 +113,11 @@ function changeText(change: number | null): string {
               {{ item.name ?? item.symbol }}
             </p>
           </div>
-          <div class="text-right shrink-0">
+          <!-- Moves aside for the button -->
+          <div
+            class="text-right shrink-0"
+            :class="isHidden(item.symbol) ? 'mr-6 opacity-50' : 'group-hover:mr-6 group-focus-within:mr-6'"
+          >
             <p class="text-sm font-medium text-gray-900 dark:text-white">
               <!-- Quote price stays in the holding's native currency -->
               {{ item.price != null ? formatCurrencyIn(item.price, item.currency) : "—" }}
@@ -111,8 +133,26 @@ function changeText(change: number | null): string {
               {{ changeText(item.change) }}
             </p>
           </div>
+          <!-- The second click of a double-click would hide the next stock, which moved up -->
+          <button
+            class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600"
+            :class="{ 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100': !isHidden(item.symbol) }"
+            :title="isHidden(item.symbol) ? 'Show in watchlist' : 'Hide from watchlist'"
+            :aria-label="`${isHidden(item.symbol) ? 'Show' : 'Hide'} ${item.symbol}`"
+            @click.stop="$event.detail < 2 && toggleHidden(item.symbol)"
+          >
+            <i :class="['pi text-xs', isHidden(item.symbol) ? 'pi-plus' : 'pi-times']" />
+          </button>
         </li>
       </ul>
     </div>
+
+    <button
+      v-if="hiddenRows.length > 0"
+      class="mt-2 shrink-0 text-xs text-gray-500 dark:text-gray-400 hover:text-primary-500"
+      @click="showHidden = !showHidden"
+    >
+      {{ showHidden ? "Done" : `Show ${hiddenRows.length} hidden` }}
+    </button>
   </div>
 </template>

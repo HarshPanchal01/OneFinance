@@ -18,6 +18,7 @@ import {
   getBudgets,
   getSavingsGoals,
   getCategorizationRules,
+  getHiddenSymbols,
   getSessionPassword,
 } from './db';
 import { wrapExport } from './secureExport';
@@ -107,6 +108,7 @@ function buildExportPayload(): object {
     budgets: getBudgets(),
     goals: getSavingsGoals(),
     categorizationRules: getCategorizationRules(),
+    hiddenSymbols: getHiddenSymbols(),
   };
 }
 

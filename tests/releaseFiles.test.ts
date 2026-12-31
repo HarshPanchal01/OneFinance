@@ -19,6 +19,12 @@ describe.each(["v2.0.0", "v2.1.0"])("a backup made by %s", (version) => {
     }
   });
 
+  it("can have hidden watchlist stocks added, but only as text", () => {
+    const data = readImport(read(version, "backup.json"), PASSWORD) as ImportData;
+    expect(verifyImportData({ ...data, hiddenSymbols: ["TSLA"] }, 2.0).success).toBe(true);
+    expect(verifyImportData({ ...data, hiddenSymbols: [{} as string] }, 2.0).success).toBe(false);
+  });
+
   it("is refused with another password", () => {
     expect(() => readImport(read(version, "backup.json"), "another password")).toThrow();
   });

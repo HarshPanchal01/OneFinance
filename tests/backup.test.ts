@@ -18,6 +18,7 @@ vi.mock("../electron/db", () => {
     getLedgerYears: none, getRecurringTransactions: none, getInvestmentHoldings: none,
     getAllInvestmentTransactions: none, getGlobalInvestmentHistory: none, getInvestmentAdjustments: none,
     getInvestmentDividends: none, getBudgets: none, getSavingsGoals: none, getCategorizationRules: none,
+    getHiddenSymbols: () => ["TSLA"],
   };
 });
 
@@ -59,7 +60,7 @@ describe("automatic backups", () => {
     expect(backup.runBackup("auto")).toEqual({ success: true });
     const created = "one-finance-auto-2026-01-20_09-30-00.json";
     expect(list()).toEqual([autoFile(3), autoFile(4), autoFile(5), autoFile(6), created]);
-    expect(readImport(fs.readFileSync(path.join(folder, created), "utf-8"), "password")).toMatchObject({ databaseVersion: 2 });
+    expect(readImport(fs.readFileSync(path.join(folder, created), "utf-8"), "password")).toMatchObject({ databaseVersion: 2, hiddenSymbols: ["TSLA"] });
   });
 
   it("deletes nothing when the new backup can't be written", () => {

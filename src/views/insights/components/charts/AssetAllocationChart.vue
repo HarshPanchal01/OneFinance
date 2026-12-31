@@ -16,7 +16,7 @@ const store = useFinanceStore();
 
 const topAssets = computed(() => {
   const holdings = store.investmentHoldings.filter(h =>
-    props.accountId === 'all' || h.accountId === parseInt(props.accountId)
+    h.quantity > 0 && (props.accountId === 'all' || h.accountId === parseInt(props.accountId))
   );
 
   let targetAccounts = store.accounts.filter(a => {

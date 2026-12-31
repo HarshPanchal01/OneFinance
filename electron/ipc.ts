@@ -82,6 +82,8 @@ import {
   getHoldingActivity,
   getMeta,
   setMeta,
+  getHiddenSymbols,
+  setHiddenSymbols,
   getAccountInvestmentTransactions,
   getCombinedInvestmentHistory,
   getAllCombinedInvestmentHistory,
@@ -238,6 +240,10 @@ export function registerIpcHandlers(): void {
   ipcMain.handle("db:deleteCategorizationRule", async (_event, id: number) => {
     return deleteCategorizationRule(id);
   });
+
+  ipcMain.handle("db:getHiddenSymbols", () => getHiddenSymbols());
+
+  ipcMain.handle("db:setHiddenSymbols", (_event, symbols: string[]) => setHiddenSymbols(symbols));
 
   ipcMain.handle("db:setCategorizationRulePriorities", async (_event, ids: number[]) => {
     return setCategorizationRulePriorities(ids);

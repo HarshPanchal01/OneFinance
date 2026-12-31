@@ -150,6 +150,7 @@ export interface ImportData {
   budgets?: Budget[];
   goals?: SavingsGoal[];
   categorizationRules?: CategorizationRule[];
+  hiddenSymbols?: string[];
 }
 
 export function verifyImportData(
@@ -336,6 +337,11 @@ export function verifyImportData(
           return;
         }
       });
+    }
+
+    // Hidden watchlist stocks are optional, because exports before v2.2.0 don't have them.
+    if (data.hiddenSymbols != undefined && !data.hiddenSymbols.every((symbol) => typeof symbol === "string")) {
+      forEachResult = false;
     }
 
     return forEachResult ? { success: true } : { success: false, reason: "Invalid data format." };

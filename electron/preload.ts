@@ -98,6 +98,12 @@ const electronAPI = {
   recomputeTradeFxRates: (userCurrency: string, force?: boolean): Promise<number> =>
     ipcRenderer.invoke("investments:recomputeTradeFx", userCurrency, force),
 
+  getHiddenSymbols: (): Promise<string[]> =>
+    ipcRenderer.invoke("db:getHiddenSymbols"),
+
+  setHiddenSymbols: (symbols: string[]): Promise<void> =>
+    ipcRenderer.invoke("db:setHiddenSymbols", symbols),
+
   // ============================================
   // RECURRING TRANSACTIONS
   // ============================================
