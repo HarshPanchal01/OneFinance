@@ -57,9 +57,11 @@ export const useAuthStore = defineStore("auth", () => {
   // Change the remember policy from Settings — Main reuses the in-memory session
   // password, so the user doesn't have to re-type it to re-arm a new window.
   async function setRememberPolicy(policy: RememberPolicy): Promise<AuthResult> {
+    const previous = rememberPolicy.value;
+    rememberPolicy.value = policy;
     const result = await window.electronAPI.setRememberPolicy(policy);
-    if (result.success) {
-      rememberPolicy.value = policy;
+    if (!result.success) {
+      rememberPolicy.value = previous;
     }
     return result;
   }

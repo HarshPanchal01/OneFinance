@@ -2,6 +2,7 @@ import { ipcMain, shell } from "electron";
 import fs from "node:fs";
 import { loadSettings, saveSettings, runBackup, getLatestManualBackup, BackupSettings } from "./backup";
 import { clearSecurity } from "./security";
+import { reportSaveFailure, SETTINGS_NOT_SAVED } from "./saveFailure";
 import {
   // Ledger Years
   getLedgerYears,
@@ -602,7 +603,12 @@ export function registerIpcHandlers(): void {
   });
 
   ipcMain.handle("backup:saveSettings", async (_event, partial: Partial<BackupSettings>) => {
-    return saveSettings(partial);
+    try {
+      return saveSettings(partial);
+    } catch (err) {
+      reportSaveFailure(SETTINGS_NOT_SAVED, err);
+      return { ...loadSettings(), ...partial };
+    }
   });
 
   ipcMain.handle("backup:runNow", async (_event, type: 'auto' | 'manual', override: boolean) => {

@@ -33,9 +33,11 @@ New backend capability = a handler in `electron/ipc.ts` (or `main.ts` for window
 | `db.ts` | All SQLite access, schema init, recurring/interest processors |
 | `migration.ts` | Sequential DB migration system (see below) |
 | `crypto.ts` | AES-256-GCM + scrypt primitives for exports/verifier |
+| `auth.ts` | Decides whether a password opens the database |
 | `security.ts` | `security.json` sidecar (password verifier, remembered key) |
 | `rememberPolicy.ts` | Stay-unlocked expiry logic (pure, unit-tested) |
 | `secureExport.ts` | Encrypted export/import envelope |
+| `atomicFile.ts`, `saveFailure.ts` | Writing files in one step, and telling the user when that fails |
 | `backup.ts` | Automated backup scheduling, rotation, settings |
 | `finance.ts` | Yahoo Finance quotes, price history, FX rates, dividends (all calls batched/cached — keep API usage frugal) |
 | `dividendSync.ts` | Dividend auto-capture and the scan for missed dividends |

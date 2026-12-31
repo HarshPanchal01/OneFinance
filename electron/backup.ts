@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
+import { writeFileAtomic } from './atomicFile';
 import {
   getDatabaseVersion,
   getAccounts,
@@ -41,6 +42,10 @@ const DEFAULTS: BackupSettings = {
 
 const AUTO_MAX = 5;
 
+// Kept in memory too: if the date can't be saved, the next check a minute later would
+// back up again, and soon every older backup would be rotated out.
+let lastBackupThisSession: string | null = null;
+
 function getSettingsPath(): string {
   return path.join(app.getPath('userData'), 'backup-settings.json');
 }
@@ -56,14 +61,10 @@ export function loadSettings(): BackupSettings {
   }
 }
 
+/** Throws if the file can't be written. */
 export function saveSettings(partial: Partial<BackupSettings>): BackupSettings {
-  const current = loadSettings();
-  const merged = { ...current, ...partial };
-  try {
-    fs.writeFileSync(getSettingsPath(), JSON.stringify(merged, null, 2), 'utf-8');
-  } catch (err) {
-    console.error('[Backup] Failed to save settings:', err);
-  }
+  const merged = { ...loadSettings(), ...partial };
+  writeFileAtomic(getSettingsPath(), JSON.stringify(merged, null, 2));
   return merged;
 }
 
@@ -137,29 +138,27 @@ export function runBackup(type: 'auto' | 'manual', override = false): { success:
       return { success: false, error: 'database is locked' };
     }
 
-    if (type === 'auto') {
-      // Rotate: keep at most AUTO_MAX auto backups, deleting the oldest first
-      const autoFiles = listBackupFiles(settings.folder, 'auto');
-      while (autoFiles.length >= AUTO_MAX) {
-        const oldest = autoFiles.shift()!;
-        try { fs.unlinkSync(path.join(settings.folder, oldest)); } catch { /* silent */ }
-      }
-    } else if (type === 'manual' && override) {
-      // Delete the most recent manual backup before writing the new one
-      const manualFiles = listBackupFiles(settings.folder, 'manual');
-      if (manualFiles.length > 0) {
-        const latest = manualFiles[manualFiles.length - 1];
-        try { fs.unlinkSync(path.join(settings.folder, latest)); } catch { /* silent */ }
-      }
-    }
-
     const filename = buildFilename(type);
     const backupPath = path.join(settings.folder, filename);
-    fs.writeFileSync(backupPath, wrapExport(JSON.stringify(buildExportPayload()), password), 'utf-8');
+    writeFileAtomic(backupPath, wrapExport(JSON.stringify(buildExportPayload()), password));
+
+    // Older backups are deleted only now that the new one is safely written.
+    const older = listBackupFiles(settings.folder, type).filter(f => f !== filename);
+    let outdated: string[] = [];
+    if (type === 'auto') outdated = older.slice(0, Math.max(0, older.length - (AUTO_MAX - 1)));
+    else if (override) outdated = older.slice(-1);
+    for (const file of outdated) {
+      try { fs.unlinkSync(path.join(settings.folder, file)); } catch { /* silent */ }
+    }
 
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    saveSettings({ lastBackupDate: today });
+    lastBackupThisSession = today;
+    try {
+      saveSettings({ lastBackupDate: today });
+    } catch (err) {
+      console.error('[Backup] Failed to save the last backup date:', err);
+    }
 
     console.log('[Backup] Written:', backupPath);
     return { success: true };
@@ -177,16 +176,17 @@ export function checkAndRunBackup(): boolean {
 
     const d = new Date();
     const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const last = settings.lastBackupDate;
+    const last = lastBackupThisSession ?? settings.lastBackupDate;
 
+    // A date in the future means that the clock was wrong back then, so it doesn't count.
     let isDue = false;
     if (!last) {
       isDue = true;
     } else if (settings.frequency === 'daily') {
-      isDue = last < today;
+      isDue = last !== today;
     } else if (settings.frequency === 'weekly') {
       const diffMs = new Date(today).getTime() - new Date(last).getTime();
-      isDue = diffMs >= 7 * 24 * 60 * 60 * 1000;
+      isDue = diffMs >= 7 * 24 * 60 * 60 * 1000 || last > today;
     }
 
     if (!isDue) return false;

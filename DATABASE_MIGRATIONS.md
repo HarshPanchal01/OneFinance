@@ -11,7 +11,7 @@ OneFinance moves existing databases to a new schema with numbered steps that run
 - After unlocking, `initializeDatabase()` compares the two. If the database is older, it calls `migrateDatabase()` in `electron/migration.ts`, which runs every missing step in order.
 - `initializeDatabase()` then creates any missing tables. A new database gets the final schema this way, with no migration.
 
-Migrations run after the database is unlocked: `unlockAndStart()` in `electron/main.ts` calls `openDatabase(password)` and then `initializeDatabase()`.
+Migrations run after the database is unlocked: once `openDatabase(password)` succeeds, `startSession()` in `electron/main.ts` calls `initializeDatabase()`.
 
 ## Changing the Schema
 

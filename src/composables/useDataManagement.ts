@@ -1,5 +1,6 @@
 import { toRaw } from "vue";
 import { useFinanceStore } from "@/stores/finance";
+import { useAuthStore } from "@/stores/auth";
 import { verifyImportData } from "@/utils";
 
 // Interfaces for the modals based on their usage in SettingsView
@@ -72,6 +73,8 @@ export function useDataManagement() {
           message: "Failed to delete database. Please try closing the app first.",
           confirmText: "Okay",
         });
+        // Main locks the database before deleting it, so the app can't go on as it was.
+        useAuthStore().markLocked();
       }
     }
   }
