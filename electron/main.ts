@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Notification, Tray, Menu, powerMonitor } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Notification, Tray, Menu, powerMonitor, session } from 'electron'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import path from 'node:path'
 import { initializeDatabase, processRecurringTransactions, processSavingsInterest, getDueReminders, openDatabase, rekeyDatabase, isUnlocked, lockDatabase, hasPlaintextDbWithData, setAsidePlaintextDb, getSessionPassword, DatabaseUnavailableError, WrongPasswordError } from './db'
@@ -88,10 +88,15 @@ function createTray() {
 }
 
 function createWindow() {
+  // Without languages, Chromium doesn't download a word list from Google on Windows and Linux.
+  // Turning the spell checker off isn't enough, and this must happen before the window opens.
+  session.defaultSession.setSpellCheckerLanguages([]);
+
   win = new BrowserWindow({
     icon: APP_ICON,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
+      spellcheck: false,
     },
     width: 1400,
     height: 1000,
