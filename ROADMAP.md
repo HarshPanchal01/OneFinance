@@ -16,9 +16,9 @@ This release touches the database, passwords and backups, so do one step at a ti
 5. **Key derivation (done).** Backups and exports use a scrypt cost of 2^17 instead of 2^15 and store it in the file, so older ones still open and it can be raised again later. `security.json` keeps the old cost: the database sits next to it and uses SQLCipher's own key derivation, so a higher cost there would only slow down unlocking.
    - For the release notes: v2.1.0 can't import backups or exports made by v2.2.0.
 6. **Renderer hardening (done).** Built versions have a Content Security Policy, so the page only runs its own scripts and can't contact anything. The window can't open another page or a new window, and only `https` links open in the browser. Sums in amount fields now use a small parser instead of `new Function`.
-7. **Linux AppImage:** set `linux.executableArgs` to `[]`, so the app menu entry no longer turns the sandbox off. The launcher still does that on systems that block it. Test on a stock Ubuntu 24.04.
-   - Start on Login saves the AppImage's temporary path, which is gone after the app closes. Save the path of the AppImage file instead.
-   - Say in the README that the AppImage needs `libfuse2`. The newer `electron-builder` format doesn't, but it is still in beta.
+7. **Linux AppImage (done).** The app menu entry no longer turns the sandbox off. The launcher still does that on systems that block it, which still needs a test on a stock Ubuntu 24.04.
+   - Start on Login saved the AppImage's temporary path, so it never worked. It now saves the path of the AppImage file and follows it to a new version.
+   - The README says that the AppImage needs `libfuse2`. The newer `electron-builder` format doesn't, but it is still in beta.
 8. **Display:** after the Electron update, so the layout is only checked once.
    - Make the app 10% larger when the window is about 2400px or wider.
    - Center the titles of Portfolio Allocation, Sector Diversification and Expense Breakdown above the circle.

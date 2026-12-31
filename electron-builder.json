@@ -58,6 +58,7 @@
     "files": ["package.json", "!**/node_modules/better-sqlite3-multiple-ciphers/prebuilds/!(linux-${arch}).node"],
     "icon": "assets/onefinance_icon_mac_light.png",
     "category": "Office",
+    "executableArgs": [],
     "target": [
       "AppImage"
     ],

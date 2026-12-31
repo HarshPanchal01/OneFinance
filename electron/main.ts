@@ -4,7 +4,8 @@ import path from 'node:path'
 import { initializeDatabase, processRecurringTransactions, processSavingsInterest, getDueReminders, openDatabase, rekeyDatabase, isUnlocked, lockDatabase, hasPlaintextDbWithData, setAsidePlaintextDb, getSessionPassword, DatabaseUnavailableError, WrongPasswordError } from './db'
 import { registerIpcHandlers } from './ipc'
 import { checkAndRunBackup, loadSettings } from './backup'
-import { loadPreferences, savePreferences, applyOpenAtLogin, AppPreferences } from './preferences'
+import { loadPreferences, savePreferences, AppPreferences } from './preferences'
+import { applyOpenAtLogin, refreshLinuxEntry } from './autostart'
 import { loadSecurity, readSecurity, saveSecurity, clearSecurity, SecurityConfig } from './security'
 import { restrictFiles, restrictNavigation } from './navigation'
 import { canRemember, isKeychainSilent, openWithKeychain, sealWithKeychain } from './keychain'
@@ -760,6 +761,7 @@ if (app.isPackaged) {
       app.setAppUserModelId(app.getName());
 
       appPreferences = loadPreferences();
+      if (appPreferences.openAtLogin) refreshLinuxEntry();
 
       // The database stays locked until the renderer collects the master password
       // and calls auth:create / auth:unlock — only then do we open it and start the

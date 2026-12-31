@@ -42,6 +42,7 @@ New backend capability = a handler in `electron/ipc.ts` (or `main.ts` for window
 | `finance.ts` | Yahoo Finance quotes, price history, FX rates, dividends (all calls batched/cached — keep API usage frugal) |
 | `dividendSync.ts` | Dividend auto-capture and the scan for missed dividends |
 | `preferences.ts` | `app-preferences.json` (tray, login, auto-lock, locale) |
+| `autostart.ts` | Start on Login |
 
 ### Renderer (`src/`)
 
