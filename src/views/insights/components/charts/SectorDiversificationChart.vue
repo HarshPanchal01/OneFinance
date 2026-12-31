@@ -209,29 +209,26 @@ const chartOptions = computed(() => ({
       }));
       </script>
 <template>
-  <div class="h-full relative min-h-0">
-    <div
-      v-if="chartData.datasets[0].data.length === 0"
-      class="h-full w-full flex flex-col items-center justify-center bg-gray-50/50 dark:bg-gray-900/50 rounded-xl border border-dashed border-gray-200 dark:border-gray-700 absolute inset-0"
-    >
-      <i class="pi pi-globe text-3xl text-gray-300 dark:text-gray-600 mb-2" />
-      <p class="text-sm text-gray-500 dark:text-gray-400 text-center px-4">
-        No sector data available.
-      </p>
-      <p class="text-[10px] text-gray-400 dark:text-gray-500 text-center px-6 mt-1">
-        Sector data is fetched when you add or refresh prices.
-      </p>
-    </div>
-    
-    <PieWithLegend
-      v-else
-      type="pie"
-      :items="legendItems"
-      :total="chartDataObj.totalValue"
-      :data="chartData"
-      :options="chartOptions"
-      :currency-format="false"
-      @select="(label) => emit('drill-down', label)"
-    />
-  </div>
+  <PieWithLegend
+    title="Sector Diversification"
+    type="pie"
+    :items="legendItems"
+    :total="chartDataObj.totalValue"
+    :data="chartData"
+    :options="chartOptions"
+    :currency-format="false"
+    @select="(label) => emit('drill-down', label)"
+  >
+    <template #empty>
+      <div class="h-full flex flex-col items-center justify-center bg-gray-50/50 dark:bg-gray-900/50 rounded-xl border border-dashed border-gray-200 dark:border-gray-700">
+        <i class="pi pi-globe text-3xl text-gray-300 dark:text-gray-600 mb-2" />
+        <p class="text-sm text-gray-500 dark:text-gray-400 text-center px-4">
+          No sector data available.
+        </p>
+        <p class="text-[10px] text-gray-400 dark:text-gray-500 text-center px-6 mt-1">
+          Sector data is fetched when you add or refresh prices.
+        </p>
+      </div>
+    </template>
+  </PieWithLegend>
 </template>

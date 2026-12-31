@@ -9,9 +9,9 @@ All insight-related views and components are located in `src/views/insights/`:
 *   `components/`: Contains shared metric cards and specific chart implementations.
     *   `InsightMetricCard.vue`: Reusable card for top-level stats, including a time range selector, dynamic color-coding (green/red), and a formula popover. Supports multi-line `calculation` text.
     *   `InsightTimeRangeSelector.vue`: Shared component for picking periods (e.g., "This Month", "Last 12 Months", "Custom"). The `compact` prop is the small version used in card headers.
-    *   `ChartCardHeader.vue`: The header of every chart card: a left slot (legend or total), the centered title, and the controls.
+    *   `ChartCardHeader.vue`: The header of the other chart cards: a left slot (legend or total), the centered title, and the controls.
     *   `charts/`: Individual chart components (e.g., `CashFlowChart.vue`, `AssetAllocationChart.vue`) wrapping the global `AppChart.vue` component.
-        *   `PieWithLegend.vue`: Shared by the three pie and doughnut charts. The chart fills the card, and the legend rows take an equal share of the height (24 to 40px each), so a long legend tightens up before it scrolls.
+        *   `PieWithLegend.vue`: Shared by the three pie and doughnut charts. It shows the title centered above the circle, on the same row as the card's dropdown, which sits in the top right corner. The chart fills the card, and the legend rows take an equal share of the height (24 to 40px each), so a long legend tightens up before it scrolls.
     *   `MarketVsBookList.vue`: A specialized data table component for the Book Value tracking.
     *   `HistoricalHoldingsModal.vue`, `SectorBreakdownModal.vue`: Details opened from the growth and sector charts.
 

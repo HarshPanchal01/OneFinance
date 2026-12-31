@@ -236,7 +236,7 @@ async function requestDeleteYear() {
     </div>
 
     <!-- Navigation -->
-    <nav class="p-2 border-b border-gray-200 dark:border-gray-700">
+    <nav class="slim-scroll overflow-y-auto p-2 border-b border-gray-200 dark:border-gray-700">
       <div class="space-y-1">
         <template
           v-for="item in navItems"
@@ -322,7 +322,7 @@ async function requestDeleteYear() {
     </div>
 
     <!-- Tree View -->
-    <div class="flex-1 overflow-y-auto p-2">
+    <div class="flex-1 min-h-14 overflow-y-auto p-2">
       <!-- Empty State -->
       <div
         v-if="ledgerTree.length === 0"
