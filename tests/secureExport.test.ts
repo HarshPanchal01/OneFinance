@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { wrapExport, readImport } from "../electron/secureExport";
+import { wrapExport, readImport, NewerExportError } from "../electron/secureExport";
 
 const PASSWORD = "correct horse battery staple";
 
@@ -15,7 +15,7 @@ describe("encrypted export round-trip", () => {
     const parsed = JSON.parse(file);
     expect(parsed.onefinance).toBe(true);
     expect(parsed.encrypted).toBe(true);
-    expect(parsed.formatVersion).toBe(1);
+    expect(parsed.formatVersion).toBe(2);
     expect(typeof parsed.data).toBe("string");
     // The sensitive content must not appear in the file text.
     expect(file).not.toContain("balance 9000");
@@ -51,6 +51,12 @@ describe("tampering", () => {
     parsed.data = chars.join("");
     expect(() => readImport(JSON.stringify(parsed), PASSWORD)).toThrow();
   });
+});
+
+it("says so when a file comes from a newer version", () => {
+  const parsed = JSON.parse(wrapExport(JSON.stringify({ a: 1 }), PASSWORD));
+  parsed.formatVersion = 3;
+  expect(() => readImport(JSON.stringify(parsed), PASSWORD)).toThrow(NewerExportError);
 });
 
 describe("invalid input", () => {

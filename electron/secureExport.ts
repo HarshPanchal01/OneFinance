@@ -10,7 +10,14 @@ interface EncryptedExportEnvelope {
   data: string; // encryptString() output of the JSON payload
 }
 
-const EXPORT_FORMAT_VERSION = 1;
+// 2: the key derivation cost is stored in the data (v2.2.0). v2.1.0 can't read it.
+const EXPORT_FORMAT_VERSION = 2;
+
+export class NewerExportError extends Error {
+  constructor() {
+    super("This file was made by a newer version of OneFinance. Update the app to open it.");
+  }
+}
 
 export function wrapExport(jsonString: string, password: string): string {
   const envelope: EncryptedExportEnvelope = {
@@ -30,7 +37,7 @@ function isEncryptedEnvelope(value: unknown): value is EncryptedExportEnvelope {
 /**
  * Parse an import file's text into the data object the renderer expects.
  * - Encrypted OneFinance files are decrypted with the password (throws on a wrong
- *   password or tampering).
+ *   password or tampering, and a NewerExportError on a format from a later version).
  * - Legacy plaintext exports (a bare JSON object with databaseVersion) pass through
  *   unchanged, so data exported before encryption still imports — this is the path
  *   used to migrate existing data into a freshly-encrypted database.
@@ -38,6 +45,7 @@ function isEncryptedEnvelope(value: unknown): value is EncryptedExportEnvelope {
 export function readImport(fileText: string, password: string): unknown {
   const parsed = JSON.parse(fileText);
   if (isEncryptedEnvelope(parsed)) {
+    if (parsed.formatVersion > EXPORT_FORMAT_VERSION) throw new NewerExportError();
     return JSON.parse(decryptString(parsed.data, password));
   }
   return parsed;

@@ -11,7 +11,7 @@ import { matchesVerifier, openWithPassword, passwordExists } from './auth'
 import { createVerifier, verifyPassword } from './crypto'
 import { computeExpiry, isRememberValid } from './rememberPolicy'
 import type { RememberPolicy } from '@/types'
-import { wrapExport, readImport } from './secureExport'
+import { wrapExport, readImport, NewerExportError } from './secureExport'
 import { writeFileAtomic } from './atomicFile'
 import { reportSaveFailure, SETTINGS_NOT_SAVED } from './saveFailure'
 import fs from 'fs'
@@ -207,10 +207,12 @@ ipcMain.handle('import-file', async() => {
     // Decrypts an encrypted OneFinance export; legacy plaintext exports pass through.
     const data = readImport(contents, password)
     return { success: true, path: filePath, data }
-  } catch {
+  } catch (err) {
     return {
       success: false,
-      error: 'Could not read this file. It may be encrypted with a different master password, or it is not a valid OneFinance export.',
+      error: err instanceof NewerExportError
+        ? err.message
+        : 'Could not read this file. It may be encrypted with a different master password, or it is not a valid OneFinance export.',
     }
   }
 
