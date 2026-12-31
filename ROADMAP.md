@@ -67,14 +67,14 @@ Replace `X.Y.Z` with the version. Releases are built from the release branch, no
 **Before**
 1. Everything is merged into `release/X.Y.Z`, CI is green, and the docs and README screenshots match the app.
 2. `SECURITY.md` lists the new version as supported.
-3. If the schema changed, update a copy of an older database and import an older backup.
+3. The version is already set on the release branch: run `npm version X.Y.Z --no-git-tag-version`, then commit and push. The workflow can't push it itself, because release branches only accept direct pushes from admins.
+4. If the schema changed, update a copy of an older database and import an older backup.
 
 **Build**
 
-4. On GitHub, go to Actions → **Build and Release** → Run workflow. Choose the branch `release/X.Y.Z`, enter `vX.Y.Z`, and leave "Create as draft release" on.
-5. The workflow sets the version in `package.json`, commits that to the release branch, creates the tag, and builds the Windows installer and Linux AppImage into a draft release. macOS is built from source.
-6. **If a build fails:** a rerun reuses the existing tag, so it would build the old code again. If you pushed a fix, delete the tag first (`git push origin --delete vX.Y.Z`), then run the workflow again.
-7. Run `git pull` to get the version commit.
+5. On GitHub, go to Actions → **Build and Release** → Run workflow. Choose the branch `release/X.Y.Z`, enter `vX.Y.Z`, and leave "Create as draft release" on.
+6. The workflow creates the tag and builds the Windows installer and Linux AppImage into a draft release. macOS is built from source.
+7. **If a build fails:** a rerun reuses the existing tag, so it would build the old code again. If you pushed a fix, delete the tag first (`git push origin --delete vX.Y.Z`), then run the workflow again.
 
 **Check and publish**
 
