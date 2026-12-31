@@ -351,8 +351,8 @@ const contributionsData = computed(() => {
       </div>
 
       <!-- Portfolio Allocation -->
-      <div class="card p-4 flex flex-col">
-        <ChartCardHeader title="Portfolio Allocation">
+      <div class="card relative p-4 flex flex-col">
+        <div class="absolute top-4 right-4 z-10 h-8 flex items-center">
           <select
             v-model="allocationAccountId"
             class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 outline-none cursor-pointer w-32 truncate"
@@ -368,7 +368,7 @@ const contributionsData = computed(() => {
               {{ acc.accountName }}
             </option>
           </select>
-        </ChartCardHeader>
+        </div>
         <div class="relative flex-1">
           <div class="absolute inset-0">
             <AssetAllocationChart
@@ -428,8 +428,8 @@ const contributionsData = computed(() => {
       </div>
 
       <!-- Sector Diversification -->
-      <div class="card p-4 flex flex-col">
-        <ChartCardHeader title="Sector Diversification">
+      <div class="card relative p-4 flex flex-col">
+        <div class="absolute top-4 right-4 z-10 h-8 flex items-center">
           <select
             v-model="historyAccountId"
             class="text-[10px] lg:text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:ring-2 focus:ring-primary-500 outline-none cursor-pointer w-32 truncate"
@@ -445,7 +445,7 @@ const contributionsData = computed(() => {
               {{ acc.accountName }}
             </option>
           </select>
-        </ChartCardHeader>
+        </div>
         <div class="relative flex-1">
           <div class="absolute inset-0">
             <SectorDiversificationChart

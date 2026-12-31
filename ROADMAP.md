@@ -2,37 +2,25 @@
 
 What each release is for, in order, and how to ship one. Version numbers and support dates were checked on 2026-12-30, so check them again before starting a release.
 
-## v2.1.0: layout, dates and docs (in progress)
-
-Branch `release/2.1.0`, PR #231. No changes to the schema, encryption, auth or backups.
-
-- [x] Update dependencies within their current major version, and group Dependabot updates
-- [x] Use the local day everywhere, instead of the UTC day
-- [x] Capture dividends when the app is opened every day, and add "Check dividends" to find missed ones
-- [x] File exchange rates under the correct day in summer
-- [x] Rename "YTD" to "Last 12 Months" and show exactly 12
-- [x] Keep the original dates of cash adjustments on import
-- [x] Make the layout use the space on large and small windows
-- [x] Bring the docs in line with the code, and retake the README screenshots
-- [ ] Release
-
 ## v2.2.0: security and platform updates
 
-This release touches the database, passwords and backups, so do one change at a time and test each on copies of a v2.1.0 profile. Each step must still open a v2.1.0 database and import v2.0.0 and v2.1.0 backups.
+This release touches the database, passwords and backups, so do one step at a time, each in its own PR, and test each on copies of a v2.1.0 profile. Each step must still open a v2.1.0 database and import v2.0.0 and v2.1.0 backups (see `tests/fixtures/`). No schema change is needed.
 
-1. **Database driver:** `better-sqlite3-multiple-ciphers` 12 → 13. It supports Electron 35 and later, so it can go in before the Electron update.
-   - Its cipher library also changes. Test unlocking, changing the password, locking, and backups.
-   - Ready-made Linux builds need glibc 2.35 or later (Ubuntu 22.04 or newer). Add that to the README.
-   - The package now includes binaries for every platform. Ship only the one each installer needs.
-2. **Electron:** 39 → 45, or the newest stable version at the time. Support for 39 ended on 2026-05-05; 45 is supported until 2027-04-27. After this, plan an Electron update about every six months.
-   - Electron 45 deprecates the `safeStorage` calls that Stay Unlocked uses, and 46 removes them. Move to the new ones in this release.
-   - From 42, Electron no longer downloads itself during `npm install`. Check CI and the release workflow.
-   - Retest notifications (macOS changed in 42) and file dialogs (default folder changed in 43).
-3. **Remaining `npm audit` findings:** 10 on 2026-12-30, all from Electron and the packaging tools. The Electron update clears its part. The rest needs `electron-builder` 27, which is still in alpha.
-4. **Key derivation:** raise the scrypt cost, and store the settings in each file so older backups still open.
-5. **`security.json`:** write it in one step, so a crash can't leave half a file, and show an error if saving fails, including during a password change.
-6. **Renderer hardening:** add a Content Security Policy, block unexpected navigation and new windows, and only open `https` links externally.
-7. **Linux sandbox:** find out whether the AppImage can run without `--no-sandbox`.
+1. **Password file and backups (done).** `security.json`, settings, backups and exports are written in one step, and a failed save shows a message. The database decides whether a password is right, so a damaged `security.json` can't lock anyone out. A password change works on a copy that replaces the database once it is checked, so a crash or a full disk can't leave a database that no password opens, which could happen in v2.1.0. Old backups are deleted only after the new one is written.
+2. **Database driver (done).** `better-sqlite3-multiple-ciphers` 12 → 13, which comes prebuilt for every platform, so nothing is compiled anymore. Each installer ships only its own binary. The driver now also loads in plain Node, so the tests open the real v2.1.0 files with it.
+   - Take 13.2.1 when it is stable: it recovers better from a password change that fails halfway.
+3. **Electron (done).** 39 → 45, which is supported until 2027-04-27. After this, plan an Electron update about every six months.
+   - Stay Unlocked uses the new async `safeStorage` calls. Without a keyring on Linux those still report that encryption is available, but use a key that anyone can look up, so the app now checks which key was used.
+   - For the release notes: macOS 13 is the new minimum, and reminders may not show in self-built Mac copies, because macOS only shows notifications from signed apps. This is untested, and a failure is logged.
+4. **`npm audit` findings (done).** From 10 to 0: Electron 45 cleared two, and overrides in `package.json` bring patched versions of `tar`, `minimatch` and `semver` into the packaging tools. Remove those overrides when `electron-builder` 27 is stable.
+5. **Key derivation (done).** Backups and exports use a scrypt cost of 2^17 instead of 2^15 and store it in the file, so older ones still open and it can be raised again later. `security.json` keeps the old cost: the database sits next to it and uses SQLCipher's own key derivation, so a higher cost there would only slow down unlocking.
+   - For the release notes: v2.1.0 can't import backups or exports made by v2.2.0.
+6. **Renderer hardening (done).** Built versions have a Content Security Policy, so the page only runs its own scripts and can't contact anything. The window can't open another page or a new window, and only `https` links open in the browser. Sums in amount fields now use a small parser instead of `new Function`.
+7. **Linux AppImage (done).** The app menu entry no longer turns the sandbox off. The launcher still does that on systems that block it, which still needs a test on a stock Ubuntu 24.04.
+   - Start on Login saved the AppImage's temporary path, so it never worked. It now saves the path of the AppImage file and follows it to a new version.
+   - The README says that the AppImage needs `libfuse2`. The newer `electron-builder` format doesn't, but it is still in beta.
+8. **Display (done).** Everything is 10% larger in windows from 2420px wide. The titles of Portfolio Allocation, Sector Diversification and Expense Breakdown are centered above the circle. The sidebar scrolls by itself in a small window instead of making the whole page scroll. The Linux and macOS icon has a margin, so it is no longer larger than other icons in a dock.
+9. **Watchlist (done).** A stock can be hidden from the dashboard's watchlist and shown again. Its trades stay. Fully sold stocks, which couldn't be removed before, are also left out of Portfolio Allocation.
 
 ## v2.3.0: major dependency updates
 
@@ -56,6 +44,7 @@ Not scheduled. Open an issue before starting one.
 
 - Let an import upgrade files from an older schema. **Required before the first schema change after 2.0** (see [DATABASE_MIGRATIONS.md](DATABASE_MIGRATIONS.md)).
 - Refuse to open a database from a newer schema, so going back to an older app version is safe.
+- Show a message when an automatic backup fails. Today it is only logged.
 - Refresh prices and history right after an import.
 - Date the offset of a "don't affect cash" trade on the trade date instead of today.
 - Fetch price history once a day instead of at every 30-minute refresh.
@@ -87,5 +76,6 @@ Replace `X.Y.Z` with the version. Releases are built from the release branch, no
 
 ## Released
 
+- **v2.1.0** (2026-12-31): layout that uses the space on large and small windows, local-day date fixes, missed dividends fixed plus "Check dividends", "Last 12 Months" instead of "YTD", and updated docs. Full list in the [release notes](https://github.com/HarshPanchal01/OneFinance/releases/tag/v2.1.0).
 - **v2.0.0** (2026-07-12): database encryption with a master password, lock on idle, encrypted backups, dashboard redesign, budgets, savings goals, dividends, multi-currency holdings, spending calendar, auto-categorization rules, command palette, and custom shortcuts. Full list in the [release notes](https://github.com/HarshPanchal01/OneFinance/releases/tag/v2.0.0).
 - **v1.1.0** (2026-04-20) and **v1.0.0** (2026-01-24)

@@ -98,6 +98,12 @@ const electronAPI = {
   recomputeTradeFxRates: (userCurrency: string, force?: boolean): Promise<number> =>
     ipcRenderer.invoke("investments:recomputeTradeFx", userCurrency, force),
 
+  getHiddenSymbols: (): Promise<string[]> =>
+    ipcRenderer.invoke("db:getHiddenSymbols"),
+
+  setHiddenSymbols: (symbols: string[]): Promise<void> =>
+    ipcRenderer.invoke("db:setHiddenSymbols", symbols),
+
   // ============================================
   // RECURRING TRANSACTIONS
   // ============================================
@@ -359,6 +365,10 @@ const electronAPI = {
 
   onAppLocked: (callback: () => void) => {
     ipcRenderer.on("app-locked", callback);
+  },
+
+  onSaveFailed: (callback: (message: string) => void) => {
+    ipcRenderer.on("save-failed", (_event, message: string) => callback(message));
   },
 
   changeMasterPassword: (oldPassword: string, newPassword: string): Promise<{ success: boolean; error?: string }> =>

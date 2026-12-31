@@ -9,6 +9,7 @@ import { useIdleLock } from "@/composables/useIdleLock";
 import Sidebar from "@/components/Sidebar.vue";
 import TopBar from "@/components/TopBar.vue";
 import TransactionModal from "@/components/TransactionModal.vue";
+import ErrorModal from "@/components/ErrorModal.vue";
 import BackupSetupModal from "@/views/settings/components/BackupSetupModal.vue";
 import MasterPasswordGate from "@/views/auth/MasterPasswordGate.vue";
 import CommandPalette from "@/components/CommandPalette.vue";
@@ -63,6 +64,12 @@ watch(
 // Quick add transaction modal
 const showQuickAddModal = ref(false);
 const backupSetupModal = ref<InstanceType<typeof BackupSetupModal>>();
+
+// Registered before unlocking, because locking and unlocking can fail to save too.
+const errorModal = ref<InstanceType<typeof ErrorModal>>();
+window.electronAPI.onSaveFailed((message) => {
+  void errorModal.value?.openConfirmation({ title: "Couldn't Save", message, confirmText: "Okay" });
+});
 
 // Command palette (Ctrl+K)
 const showCommandPalette = ref(false);
@@ -423,4 +430,6 @@ function handleKeydown(e: KeyboardEvent) {
       @run="runCommand"
     />
   </div>
+
+  <ErrorModal ref="errorModal" />
 </template>

@@ -2,6 +2,8 @@ import { ipcMain, shell } from "electron";
 import fs from "node:fs";
 import { loadSettings, saveSettings, runBackup, getLatestManualBackup, BackupSettings } from "./backup";
 import { clearSecurity } from "./security";
+import { isHttpsUrl } from "./navigation";
+import { reportSaveFailure, SETTINGS_NOT_SAVED } from "./saveFailure";
 import {
   // Ledger Years
   getLedgerYears,
@@ -80,6 +82,8 @@ import {
   getHoldingActivity,
   getMeta,
   setMeta,
+  getHiddenSymbols,
+  setHiddenSymbols,
   getAccountInvestmentTransactions,
   getCombinedInvestmentHistory,
   getAllCombinedInvestmentHistory,
@@ -236,6 +240,10 @@ export function registerIpcHandlers(): void {
   ipcMain.handle("db:deleteCategorizationRule", async (_event, id: number) => {
     return deleteCategorizationRule(id);
   });
+
+  ipcMain.handle("db:getHiddenSymbols", () => getHiddenSymbols());
+
+  ipcMain.handle("db:setHiddenSymbols", (_event, symbols: string[]) => setHiddenSymbols(symbols));
 
   ipcMain.handle("db:setCategorizationRulePriorities", async (_event, ids: number[]) => {
     return setCategorizationRulePriorities(ids);
@@ -563,6 +571,7 @@ export function registerIpcHandlers(): void {
   });
 
   ipcMain.handle("system:openExternal", async (_event, url: string) => {
+    if (!isHttpsUrl(url)) throw new Error("Only https links can be opened.");
     return shell.openExternal(url);
   });
 
@@ -602,7 +611,12 @@ export function registerIpcHandlers(): void {
   });
 
   ipcMain.handle("backup:saveSettings", async (_event, partial: Partial<BackupSettings>) => {
-    return saveSettings(partial);
+    try {
+      return saveSettings(partial);
+    } catch (err) {
+      reportSaveFailure(SETTINGS_NOT_SAVED, err);
+      return { ...loadSettings(), ...partial };
+    }
   });
 
   ipcMain.handle("backup:runNow", async (_event, type: 'auto' | 'manual', override: boolean) => {

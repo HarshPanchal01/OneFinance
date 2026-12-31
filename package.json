@@ -1,7 +1,8 @@
 {
   "name": "onefinance",
   "productName": "OneFinance",
-  "version": "2.1.0",
+  "desktopName": "onefinance.desktop",
+  "version": "2.2.0",
   "description": "A local-first personal finance management cross-platform desktop application.",
   "author": {
     "name": "OneFinance Team",
@@ -17,7 +18,6 @@
     "url": "https://github.com/HarshPanchal01/OneFinance/issues"
   },
   "scripts": {
-    "postinstall": "electron-builder install-app-deps",
     "dev": "vite",
     "build": "vue-tsc && vite build && electron-builder",
     "preview": "vite preview",
@@ -33,7 +33,7 @@
   },
   "dependencies": {
     "@primevue/themes": "^4.5.4",
-    "better-sqlite3-multiple-ciphers": "^12.11.1",
+    "better-sqlite3-multiple-ciphers": "^13.2.0",
     "chart.js": "^4.6.4",
     "pinia": "^3.0.4",
     "primeicons": "^7.0.0",
@@ -42,12 +42,11 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.20.8",
     "@vitejs/plugin-vue": "^6.1.2",
     "@vue/compiler-sfc": "^3.5.39",
     "autoprefixer": "^10.7.1",
-    "electron": "^39.8.10",
+    "electron": "^45.8.3",
     "electron-builder": "^26.18.0",
     "eslint": "^9.39.5",
     "eslint-plugin-vue": "^10.14.0",
@@ -66,7 +65,10 @@
     "tough-cookie": "^4.1.3",
     "form-data": "^4.0.0",
     "qs": "^6.14.1",
-    "tar": "^7.5.11",
+    "tar": "^8.2.3",
+    "minimatch@^9.0.3": "^11.0.31",
+    "minimatch@^10.2.5": "^11.0.31",
+    "semver@~7.7.3": "^7.8.6",
     "file-type": "^21.3.1",
     "@tootallnate/once": "^3.0.1",
     "phin": "^3.7.1",

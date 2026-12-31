@@ -34,6 +34,8 @@ function open() {
 }
 
 function close() {
+  // The change can't be cancelled once it has started, so stay open to show the result.
+  if (submitting.value) return;
   isOpen.value = false;
 }
 
@@ -129,7 +131,7 @@ defineExpose({ open });
             class="text-xs"
             :class="reencryptResult.failed ? 'text-amber-600 dark:text-amber-400' : 'text-green-600 dark:text-green-400'"
           >
-            Updated {{ reencryptResult.updated }} backup{{ reencryptResult.updated === 1 ? '' : 's' }}<span v-if="reencryptResult.failed">; {{ reencryptResult.failed }} could not be read (wrong password or not a OneFinance file)</span>.
+            Updated {{ reencryptResult.updated }} backup{{ reencryptResult.updated === 1 ? '' : 's' }}<span v-if="reencryptResult.failed">; {{ reencryptResult.failed }} could not be updated (wrong password, not a OneFinance file, or the file can't be changed)</span>.
           </p>
 
           <button
