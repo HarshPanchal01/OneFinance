@@ -6,6 +6,11 @@ const root = path.join(__dirname, "..");
 const config = JSON.parse(fs.readFileSync(path.join(root, "electron-builder.json"), "utf-8"));
 const DRIVER = "node_modules/better-sqlite3-multiple-ciphers/prebuilds";
 
+it("never compiles the driver", () => {
+  expect(config.npmRebuild).toBe(false);
+  expect(fs.readFileSync(path.join(root, ".npmrc"), "utf-8")).toMatch(/^ignore-scripts=true$/m);
+});
+
 // The driver brings a binary for every platform, and each installer ships only its own.
 describe.each([
   { section: "linux", platform: "linux", archs: ["x64"] },

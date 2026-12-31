@@ -7,14 +7,11 @@ What each release is for, in order, and how to ship one. Version numbers and sup
 This release touches the database, passwords and backups, so do one step at a time, each in its own PR, and test each on copies of a v2.1.0 profile. Each step must still open a v2.1.0 database and import v2.0.0 and v2.1.0 backups (see `tests/fixtures/`). No schema change is needed.
 
 1. **Password file and backups (done).** `security.json`, settings, backups and exports are written in one step, and a failed save shows a message. The database decides whether a password is right, so a damaged `security.json` can't lock anyone out. A password change works on a copy that replaces the database once it is checked, so a crash or a full disk can't leave a database that no password opens, which could happen in v2.1.0. Old backups are deleted only after the new one is written.
-2. **Database driver (done).** `better-sqlite3-multiple-ciphers` 12 → 13, which comes prebuilt for every platform, so nothing is compiled during `npm install` or packaging. Each installer ships only its own binary. The driver now also loads in plain Node, so the tests open the real v2.1.0 files with it.
+2. **Database driver (done).** `better-sqlite3-multiple-ciphers` 12 → 13, which comes prebuilt for every platform, so nothing is compiled anymore. Each installer ships only its own binary. The driver now also loads in plain Node, so the tests open the real v2.1.0 files with it.
    - Take 13.2.1 when it is stable: it recovers better from a password change that fails halfway.
-3. **Electron:** 39 → 45, or the newest stable version at the time. Support for 39 ended on 2026-05-05; 45 is supported until 2027-04-27. After this, plan an Electron update about every six months.
-   - Electron 45 deprecates the `safeStorage` calls that Stay Unlocked uses, and 46 removes them. Move to the async ones, and check that Stay Unlocked still turns itself off on Linux without a keyring.
-   - Remove `openAsHidden`, which no longer exists.
-   - From 42, Electron no longer downloads itself during `npm install`. Check `npm run dev` from a clean install, CI, and the release workflow.
-   - From 43, file dialogs open in Downloads unless they are given a folder, so give them one.
-   - macOS 13 is the new minimum. From 42, macOS only shows notifications from signed apps, so reminders may stop in self-built copies. Log the failure, and test it on a Mac or list it as untested in the release notes.
+3. **Electron (done).** 39 → 45, which is supported until 2027-04-27. After this, plan an Electron update about every six months.
+   - Stay Unlocked uses the new async `safeStorage` calls. Without a keyring on Linux those still report that encryption is available, but use a key that anyone can look up, so the app now checks which key was used.
+   - For the release notes: macOS 13 is the new minimum, and reminders may not show in self-built Mac copies, because macOS only shows notifications from signed apps. This is untested, and a failure is logged.
 4. **`npm audit` findings:** 10 on 2026-12-30. Electron 45 clears two, and raising our own `tar` override to 8 clears one. The other 7 are moderate, only affect the packaging tools, and need `electron-builder` 27, which is still in alpha.
 5. **Key derivation:** raise the scrypt cost from 2^15 to 2^17 and store the settings in each file, with an upper limit, so older backups still open. This protects backups and exports; the database uses SQLCipher's own key derivation. v2.1.0 can't open backups made after this, so say that in the release notes.
 6. **Renderer hardening:** add a Content Security Policy to production builds, block unexpected navigation and new windows, and only open `https` links externally.

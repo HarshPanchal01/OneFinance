@@ -1,8 +1,8 @@
 import type { RememberPolicy } from '@/types';
 
 // Pure remember-window logic — deliberately free of any Electron imports so it can
-// be unit-tested directly (see tests/rememberPolicy.test.ts). The safeStorage glue
-// that actually persists the key lives in electron/main.ts.
+// be unit-tested directly (see tests/rememberPolicy.test.ts). electron/keychain.ts
+// encrypts the key and electron/main.ts saves it.
 
 // How long each policy keeps the app auto-unlockable. 'session' never persists.
 export const POLICY_DURATION_MS: Record<RememberPolicy, number> = {

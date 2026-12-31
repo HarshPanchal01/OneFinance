@@ -1,11 +1,12 @@
-import { app, BrowserWindow, dialog, ipcMain, Notification, Tray, Menu, safeStorage, powerMonitor } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Notification, Tray, Menu, powerMonitor } from 'electron'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { initializeDatabase, processRecurringTransactions, processSavingsInterest, getDueReminders, openDatabase, rekeyDatabase, isUnlocked, lockDatabase, hasPlaintextDbWithData, setAsidePlaintextDb, getSessionPassword, DatabaseUnavailableError, WrongPasswordError } from './db'
 import { registerIpcHandlers } from './ipc'
-import { checkAndRunBackup } from './backup'
+import { checkAndRunBackup, loadSettings } from './backup'
 import { loadPreferences, savePreferences, applyOpenAtLogin, AppPreferences } from './preferences'
-import { loadSecurity, readSecurity, saveSecurity, clearSecurity } from './security'
+import { loadSecurity, readSecurity, saveSecurity, clearSecurity, SecurityConfig } from './security'
+import { canRemember, isKeychainSilent, openWithKeychain, sealWithKeychain } from './keychain'
 import { matchesVerifier, openWithPassword, passwordExists } from './auth'
 import { createVerifier, verifyPassword } from './crypto'
 import { computeExpiry, isRememberValid } from './rememberPolicy'
@@ -121,10 +122,20 @@ function createWindow() {
   }
 }
 
+// Since Electron 43, file dialogs open in Downloads unless they are given a folder.
+let lastFolder: string | null = null;
+
+function dialogFolder(preferBackups = false): string {
+  const backups = loadSettings().folder;
+  const folders = preferBackups ? [backups, lastFolder] : [lastFolder, backups];
+  // A folder that is gone, as on an unplugged drive, confuses the dialog on Windows.
+  return folders.find((folder) => folder && fs.existsSync(folder)) ?? app.getPath('documents');
+}
+
 ipcMain.handle('save-file', async (_event, {data, defaultName}) => {
   const { canceled, filePath } = await dialog.showSaveDialog({
     title: 'Save File',
-    defaultPath: defaultName ?? "data.json",
+    defaultPath: path.join(dialogFolder(), defaultName ?? "data.json"),
     filters:[
       {name: 'JSON Files', extensions: ['json']},
       {name: 'All Files', extensions:['*']}
@@ -134,6 +145,7 @@ ipcMain.handle('save-file', async (_event, {data, defaultName}) => {
   if (canceled || !filePath){
     return{success:false}
   }
+  lastFolder = path.dirname(filePath);
 
   // Exports are encrypted with the master password so the JSON file isn't a
   // plaintext hole around the encrypted database.
@@ -156,6 +168,7 @@ ipcMain.handle('save-file', async (_event, {data, defaultName}) => {
 ipcMain.handle('backup:selectFolder', async () => {
   const { canceled, filePaths } = await dialog.showOpenDialog({
     title: 'Select Backup Folder',
+    defaultPath: dialogFolder(true),
     properties: ['openDirectory', 'createDirectory'],
   });
 
@@ -169,6 +182,7 @@ ipcMain.handle('backup:selectFolder', async () => {
 ipcMain.handle('import-file', async() => {
   const { canceled, filePaths } = await dialog.showOpenDialog({
     title: "Import Data",
+    defaultPath: dialogFolder(),
     properties: ['openFile'],
     filters: [
       { name: 'JSON Files', extensions: ['json']},
@@ -181,6 +195,7 @@ ipcMain.handle('import-file', async() => {
   }
 
   const filePath = filePaths[0]
+  lastFolder = path.dirname(filePath)
   const contents = fs.readFileSync(filePath, 'utf-8')
 
   const password = getSessionPassword();
@@ -207,6 +222,7 @@ ipcMain.handle('import-file', async() => {
 ipcMain.handle('backups:reencrypt', async (_event, oldPassword: string, newPassword: string) => {
   const { canceled, filePaths } = await dialog.showOpenDialog({
     title: 'Select backups to re-encrypt with your new password',
+    defaultPath: dialogFolder(true),
     properties: ['openFile', 'multiSelections'],
     filters: [
       { name: 'JSON Files', extensions: ['json'] },
@@ -357,6 +373,32 @@ const TIMEFRAME_LABEL: Record<PriceAlertPayload['timeframe'], string> = {
   monthly: 'past month',
 };
 
+// Kept here until they are done, or a click does nothing once the object is cleaned up.
+const openNotifications = new Set<Notification>();
+
+// Clicking the notification opens the window at the matching view.
+function showNotification(title: string, body: string, navigateChannel: string) {
+  const notification = new Notification({ title, body, icon: APP_ICON });
+  openNotifications.add(notification);
+  const done = () => openNotifications.delete(notification);
+  notification.on('close', done);
+  notification.on('click', () => {
+    done();
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+      win.webContents.send(navigateChannel);
+    }
+  });
+  // macOS refuses notifications from apps that aren't code-signed.
+  notification.on('failed', (_event, error) => {
+    done();
+    console.error('[Notifications] Not shown:', error);
+  });
+  notification.show();
+}
+
 // Shows a native notification per investment price-change alert. The renderer
 // (refreshInvestmentPrices) computes crossings and hands them off here so the
 // notification + click-to-navigate stays consistent with payment reminders.
@@ -366,20 +408,11 @@ ipcMain.handle('notifications:showPriceAlerts', (_event, alerts: PriceAlertPaylo
   for (const a of alerts) {
     const arrow = a.pct >= 0 ? '▲' : '▼';
     const verb = a.pct >= 0 ? 'Rose' : 'Fell';
-    const notification = new Notification({
-      title: `${a.symbol} ${arrow} ${Math.abs(a.pct).toFixed(1)}% (${TIMEFRAME_LABEL[a.timeframe]})`,
-      body: `${verb} from ${formatReminderAmount(a.fromPrice)} to ${formatReminderAmount(a.toPrice)}`,
-      icon: APP_ICON,
-    });
-    notification.on('click', () => {
-      if (win) {
-        if (win.isMinimized()) win.restore();
-        win.show();
-        win.focus();
-        win.webContents.send('navigate-investments');
-      }
-    });
-    notification.show();
+    showNotification(
+      `${a.symbol} ${arrow} ${Math.abs(a.pct).toFixed(1)}% (${TIMEFRAME_LABEL[a.timeframe]})`,
+      `${verb} from ${formatReminderAmount(a.fromPrice)} to ${formatReminderAmount(a.toPrice)}`,
+      'navigate-investments',
+    );
   }
 });
 
@@ -391,20 +424,11 @@ function runReminderCheck() {
   if (due.length === 0) return;
 
   for (const rec of due) {
-    const notification = new Notification({
-      title: `Upcoming payment: ${rec.title}`,
-      body: `${formatReminderAmount(rec.amount)} ${formatDuePhrase(rec.nextRunDate)} on ${formatLongDate(rec.nextRunDate)}`,
-      icon: APP_ICON,
-    });
-    notification.on('click', () => {
-      if (win) {
-        if (win.isMinimized()) win.restore();
-        win.show();
-        win.focus();
-        win.webContents.send('navigate-reminders');
-      }
-    });
-    notification.show();
+    showNotification(
+      `Upcoming payment: ${rec.title}`,
+      `${formatReminderAmount(rec.amount)} ${formatDuePhrase(rec.nextRunDate)} on ${formatLongDate(rec.nextRunDate)}`,
+      'navigate-reminders',
+    );
   }
 
   BrowserWindow.getAllWindows().forEach(w => w.webContents.send('reminder-notified'));
@@ -476,17 +500,10 @@ function startSession(): void {
   }
 }
 
-// Whether the OS can *securely* remember the master password. On Linux, safeStorage
-// silently falls back to a 'basic_text' backend (≈ plaintext) when no desktop keyring
-// is available — we treat that as "cannot remember" so we never write a recoverable
-// password to disk. Must be called after the app is ready.
-function canRemember(): boolean {
-  if (!safeStorage.isEncryptionAvailable()) return false;
-  if (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text') {
-    return false;
-  }
-  return true;
-}
+// Encrypting for Stay Unlocked waits for the OS keychain. Locking, changing the
+// password or picking another policy in the meantime makes an earlier request outdated,
+// so it must not be saved: it could bring back a key that a lock just cleared.
+let rememberRequest = 0;
 
 // Forget the persisted key but keep the user's standing policy intent (re-armed on
 // the next manual unlock). Used on lock and once a window has expired. Returns false
@@ -515,36 +532,43 @@ function clearRemembered(): boolean {
 // 'stay unlocked' window. Re-typing the password on unlock re-arms the window.
 function lockSession(): void {
   lockDatabase();
+  rememberRequest++;
   if (!clearRemembered()) {
     reportSaveFailure("OneFinance is locked, but Stay Unlocked couldn't be turned off. If you restart the app, it may open without your password.");
   }
 }
 
-// Apply a remember policy in one atomic write: encrypt the password with the OS
-// keychain and stamp an absolute expiry, or clear the key for 'session'. Normalizes
-// to 'session' when the keychain isn't available, so stored state never claims to
-// remember a password it cannot actually protect. NEVER writes plaintext.
-// `newVerifier` goes in the same write, so the file never mixes two passwords.
-function applyRememberPolicy(password: string, policy: RememberPolicy, newVerifier = false): void {
-  const verifier = newVerifier ? { verifier: createVerifier(password) } : {};
-  const effective: RememberPolicy = canRemember() ? policy : 'session';
-  if (effective === 'session') {
-    saveSecurity({ ...verifier, rememberPolicy: 'session', rememberedKey: null, rememberExpiry: null });
-    return;
-  }
-  const encrypted = safeStorage.encryptString(password).toString('base64');
-  saveSecurity({
-    ...verifier,
-    rememberPolicy: effective,
-    rememberedKey: encrypted,
-    rememberExpiry: computeExpiry(effective),
-  });
+type Remembered = Pick<SecurityConfig, 'rememberPolicy' | 'rememberedKey' | 'rememberExpiry'>;
+
+// What security.json should hold for a policy: the password encrypted with the OS
+// keychain and an absolute expiry, or nothing for 'session'. Becomes 'session' when the
+// keychain can't be used, so stored state never claims to remember a password it can't
+// protect. If it only didn't answer, the choice is kept for the next unlock, without a key.
+// NEVER returns plaintext.
+async function rememberedFor(password: string, policy: RememberPolicy): Promise<Remembered> {
+  const rememberedKey = policy === 'session' ? null : await sealWithKeychain(password);
+  return rememberedKey === null
+    ? { rememberPolicy: isKeychainSilent() ? policy : 'session', rememberedKey: null, rememberExpiry: null }
+    : { rememberPolicy: policy, rememberedKey, rememberExpiry: computeExpiry(policy) };
 }
 
-// The database is already open, so a failure here must not look like a failed unlock.
-function rememberAfterUnlock(password: string, policy: RememberPolicy, newVerifier: boolean): void {
+async function applyRememberPolicy(password: string, policy: RememberPolicy): Promise<void> {
+  const request = ++rememberRequest;
+  const remembered = await rememberedFor(password, policy);
+  if (request !== rememberRequest || !isUnlocked()) return;
+  saveSecurity(remembered);
+}
+
+// The database is already open, so unlocking doesn't wait for this, and a failure here
+// must not look like a failed unlock.
+async function rememberAfterUnlock(password: string, policy: RememberPolicy, newVerifier: boolean): Promise<void> {
   try {
-    applyRememberPolicy(password, policy, newVerifier);
+    // Saved right away, because a newer request may overtake the rest. Clears the key in
+    // the same write, so the file never mixes two passwords.
+    if (newVerifier) {
+      saveSecurity({ verifier: createVerifier(password), rememberedKey: null, rememberExpiry: null });
+    }
+    await applyRememberPolicy(password, policy);
   } catch (err) {
     reportSaveFailure("OneFinance is unlocked, but your security settings couldn't be saved. Stay Unlocked may not work until this is fixed. Check that your disk isn't full.", err);
   }
@@ -552,13 +576,13 @@ function rememberAfterUnlock(password: string, policy: RememberPolicy, newVerifi
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-ipcMain.handle('auth:getStatus', () => {
-  const { rememberPolicy } = loadSecurity();
+ipcMain.handle('auth:getStatus', async () => {
+  const remember = await canRemember();
   return {
     hasMasterPassword: passwordExists(),
     isUnlocked: isUnlocked(),
-    rememberPolicy,
-    canRemember: canRemember(),
+    rememberPolicy: loadSecurity().rememberPolicy,
+    canRemember: remember,
   };
 });
 
@@ -566,7 +590,7 @@ ipcMain.handle('auth:getStatus', () => {
 // open the database without prompting. Any failure (no key, expired, keychain
 // unavailable, blob from another OS user, password changed elsewhere) falls back
 // to the manual unlock screen — it must never throw at the gate.
-ipcMain.handle('auth:tryAutoUnlock', () => {
+ipcMain.handle('auth:tryAutoUnlock', async () => {
   const { verifier, rememberedKey, rememberExpiry } = loadSecurity();
   if (!verifier || !rememberedKey) {
     return { success: false };
@@ -575,11 +599,16 @@ ipcMain.handle('auth:tryAutoUnlock', () => {
     clearRemembered();
     return { success: false };
   }
-  if (!canRemember()) {
+  if (!(await canRemember())) {
     return { success: false };
   }
   try {
-    const password = safeStorage.decryptString(Buffer.from(rememberedKey, 'base64'));
+    const password = await openWithKeychain(rememberedKey);
+    // The keychain may have waited for the user, so check that the key still counts.
+    const current = loadSecurity();
+    if (current.rememberedKey !== rememberedKey || !isRememberValid(current.rememberExpiry)) {
+      return { success: false };
+    }
     // Defense in depth: never feed an untrusted blob straight into the DB key.
     if (!verifyPassword(verifier, password)) throw new WrongPasswordError();
     openDatabase(password);
@@ -612,7 +641,7 @@ ipcMain.handle('auth:create', (_event, password: string, policy: RememberPolicy 
     }
     openDatabase(password);
     startSession();
-    rememberAfterUnlock(password, policy, true);
+    void rememberAfterUnlock(password, policy, true);
     return { success: true };
   } catch (err) {
     return { success: false, error: messageOf(err) };
@@ -631,7 +660,7 @@ ipcMain.handle('auth:unlock', (_event, password: string, policy: RememberPolicy 
       };
     }
     startSession();
-    rememberAfterUnlock(password, policy, result === 'opened-verifier-outdated');
+    void rememberAfterUnlock(password, policy, result === 'opened-verifier-outdated');
     return { success: true };
   } catch (err) {
     return { success: false, error: messageOf(err) };
@@ -640,13 +669,13 @@ ipcMain.handle('auth:unlock', (_event, password: string, policy: RememberPolicy 
 
 // Change the remember policy from Settings (only reachable while unlocked, so the
 // session password is in memory — no need to re-type it to re-arm a new window).
-ipcMain.handle('auth:setRememberPolicy', (_event, policy: RememberPolicy) => {
+ipcMain.handle('auth:setRememberPolicy', async (_event, policy: RememberPolicy) => {
   const password = getSessionPassword();
   if (!password) {
     return { success: false, error: 'The database is locked.' };
   }
   try {
-    applyRememberPolicy(password, policy);
+    await applyRememberPolicy(password, policy);
     return { success: true };
   } catch (err) {
     reportSaveFailure("Stay Unlocked couldn't be changed, so the previous setting still applies. Check that your disk isn't full.", err);
@@ -654,7 +683,7 @@ ipcMain.handle('auth:setRememberPolicy', (_event, policy: RememberPolicy) => {
   }
 });
 
-ipcMain.handle('auth:changePassword', (_event, oldPassword: string, newPassword: string) => {
+ipcMain.handle('auth:changePassword', async (_event, oldPassword: string, newPassword: string) => {
   if (!isUnlocked()) {
     return { success: false, error: 'The database is locked.' };
   }
@@ -663,6 +692,13 @@ ipcMain.handle('auth:changePassword', (_event, oldPassword: string, newPassword:
   }
   if (!newPassword) {
     return { success: false, error: 'New password cannot be empty.' };
+  }
+  // Keep any active remember-window working by encrypting the new password too (resets
+  // the window from now). Done first, so nothing waits once the database is changed.
+  const request = ++rememberRequest;
+  const remembered = await rememberedFor(newPassword, loadSecurity().rememberPolicy);
+  if (request !== rememberRequest || oldPassword !== getSessionPassword()) {
+    return { success: false, error: 'Your password was not changed, because OneFinance was locked or its settings changed. Try again.' };
   }
   // Checked before touching the database, so a full disk leaves everything as it was.
   try {
@@ -686,9 +722,7 @@ ipcMain.handle('auth:changePassword', (_event, oldPassword: string, newPassword:
   // The database now needs the new password, so this counts as success even if the
   // rest can't be saved: the next unlock repairs security.json.
   try {
-    // Keep any active remember-window working by re-encrypting the new password
-    // (resets the window from now); a 'session' policy stays untouched.
-    applyRememberPolicy(newPassword, loadSecurity().rememberPolicy, true);
+    saveSecurity({ verifier: createVerifier(newPassword), ...remembered });
   } catch (err) {
     reportSaveFailure("Your master password was changed and the new one works, but your security settings couldn't be saved. Check that your disk isn't full.", err);
   }
