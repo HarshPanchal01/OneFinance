@@ -7,12 +7,8 @@ What each release is for, in order, and how to ship one. Version numbers and sup
 This release touches the database, passwords and backups, so do one step at a time, each in its own PR, and test each on copies of a v2.1.0 profile. Each step must still open a v2.1.0 database and import v2.0.0 and v2.1.0 backups (see `tests/fixtures/`). No schema change is needed.
 
 1. **Password file and backups (done).** `security.json`, settings, backups and exports are written in one step, and a failed save shows a message. The database decides whether a password is right, so a damaged `security.json` can't lock anyone out. A password change works on a copy that replaces the database once it is checked, so a crash or a full disk can't leave a database that no password opens, which could happen in v2.1.0. Old backups are deleted only after the new one is written.
-2. **Database driver:** `better-sqlite3-multiple-ciphers` 12 → 13. A trial opened, read and rekeyed a v12 database, and v12 could read the result.
-   - Remove the `postinstall` rebuild and set `npmRebuild: false`. The driver now comes prebuilt for every platform, and the rebuild fails.
-   - Ship only the binary each installer needs, without the driver's source code. Otherwise it adds 35 MB.
-   - The driver now also loads in plain Node, so add tests that open the real v2.1.0 files.
-   - Take 13.2.1 if it is stable by then: it recovers better from a password change that fails halfway.
-   - Ready-made Linux builds need glibc 2.35 or later (Ubuntu 22.04 or newer). Add that to the README.
+2. **Database driver (done).** `better-sqlite3-multiple-ciphers` 12 → 13, which comes prebuilt for every platform, so nothing is compiled during `npm install` or packaging. Each installer ships only its own binary. The driver now also loads in plain Node, so the tests open the real v2.1.0 files with it.
+   - Take 13.2.1 when it is stable: it recovers better from a password change that fails halfway.
 3. **Electron:** 39 → 45, or the newest stable version at the time. Support for 39 ended on 2026-05-05; 45 is supported until 2027-04-27. After this, plan an Electron update about every six months.
    - Electron 45 deprecates the `safeStorage` calls that Stay Unlocked uses, and 46 removes them. Move to the async ones, and check that Stay Unlocked still turns itself off on Linux without a keyring.
    - Remove `openAsHidden`, which no longer exists.

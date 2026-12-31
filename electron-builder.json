@@ -2,6 +2,7 @@
   "$schema": "./node_modules/app-builder-lib/scheme.json",
   "appId": "com.onefinance.app",
   "asar": true,
+  "npmRebuild": false,
   "productName": "OneFinance",
   "copyright": "Copyright (c) 2026 Harsh Panchal, James Mata",
   "directories": {
@@ -16,9 +17,11 @@
     "!**/node_modules/*/{CHANGELOG.md,README.md,README,readme.md,readme}",
     "!**/node_modules/*/{test,__tests__,tests,powered-test,example,examples}",
     "!**/node_modules/*.d.ts",
-    "!**/node_modules/.bin"
+    "!**/node_modules/.bin",
+    "!**/node_modules/better-sqlite3-multiple-ciphers/{deps,src,binding.gyp}"
   ],
   "mac": {
+    "files": ["package.json", "!**/node_modules/better-sqlite3-multiple-ciphers/prebuilds/!(darwin-${arch}).node"],
     "icon": "assets/onefinance_icon_mac_light.png",
     "target": [
       {
@@ -29,6 +32,7 @@
     "artifactName": "${productName}-Mac-${version}-Installer.${ext}"
   },
   "win": {
+    "files": ["package.json", "!**/node_modules/better-sqlite3-multiple-ciphers/prebuilds/!(win32-${arch}).node"],
     "icon": "assets/onefinance_icon_win_light.png",
     "target": [
       {
@@ -51,6 +55,7 @@
     "uninstallDisplayName": "OneFinance"
   },
   "linux": {
+    "files": ["package.json", "!**/node_modules/better-sqlite3-multiple-ciphers/prebuilds/!(linux-${arch}).node"],
     "icon": "assets/onefinance_icon_mac_light.png",
     "category": "Office",
     "target": [
