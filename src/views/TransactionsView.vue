@@ -289,6 +289,7 @@ async function handleBulkAccount(accountId: number | null) {
       @saved="closeModal"
     />
 
+    <ConfirmationModal ref="confirmModal" />
     <ConfirmationModal ref="bulkActionConfirmModal" />
     <ErrorModal ref="errorModal" />
 
