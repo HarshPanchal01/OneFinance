@@ -1,4 +1,4 @@
-import { Account, AccountType, Budget, SavingsGoal, CategorizationRule, Category, TransactionWithCategory, CategoryBreakdown, RecurringTransaction, InvestmentTransaction, InvestmentDividend } from "@/types";
+import { Account, AccountType, Budget, SavingsGoal, CategorizationRule, Category, TransactionWithCategory, CategoryBreakdown, RecurringTransaction, InvestmentTransaction, InvestmentDividend, SearchOptions } from "@/types";
 
 export interface DateRange {
   startDate: Date;
@@ -9,6 +9,20 @@ export interface DateRange {
 // logged as one (debt payments etc.). Mirrored in SQL in electron/db.ts.
 export function isExpenseLike(t: { type: string; isExpenseTransfer?: boolean }): boolean {
   return t.type === 'expense' || (t.type === 'transfer' && Boolean(t.isExpenseTransfer));
+}
+
+// Whether a search differs from the plain list: any filter, or another order than newest first.
+export function hasSearchCriteria(options: SearchOptions): boolean {
+  return Boolean(
+    options.text?.trim() ||
+    options.categoryIds?.length ||
+    options.uncategorized ||
+    options.accountIds?.length ||
+    options.recurringId ||
+    options.fromDate ||
+    options.type ||
+    (options.sortOrder && options.sortOrder !== 'desc')
+  ) || options.minAmount != null || options.maxAmount != null;
 }
 
 export function formatCurrency(amount: number, locale = 'en-US', currency = 'USD'): string {
@@ -28,7 +42,7 @@ export function toIsoDateString(date: Date): string {
 
 // new Date("YYYY-MM-DD") means UTC midnight, which is still the previous day
 // anywhere west of Greenwich. Read stored dates through these helpers instead.
-function parseIsoDate(date: string): Date {
+export function parseIsoDate(date: string): Date {
   const [y, m, d] = date.split('-').map(Number);
   return new Date(y, m - 1, d);
 }

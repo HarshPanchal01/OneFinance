@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
-import { ref, computed, toRaw } from "vue";
+import { ref, shallowRef, computed, toRaw } from "vue";
 import { useSettingsStore } from "@/stores/settings";
-import { addDaysIso, closeOnOrBefore, computeGoalProjection, dividendCashImpact, eachDayIso, getCustomRangeObj, getExpenseBreakdownForRange, getMetricsForRange, getPreviousDateRange, isExpenseLike, isoYear, toIsoDateString, tradeCashImpact, type ImportData } from "@/utils";
+import { addDaysIso, closeOnOrBefore, computeGoalProjection, dividendCashImpact, eachDayIso, getCustomRangeObj, getExpenseBreakdownForRange, getMetricsForRange, getPreviousDateRange, hasSearchCriteria, isExpenseLike, isoYear, toIsoDateString, tradeCashImpact, type ImportData } from "@/utils";
 import { compareRules, nextRulePriority } from "@/rules";
 import type {
   Budget,
@@ -63,10 +63,11 @@ export const useFinanceStore = defineStore("finance", () => {
   const recentTransactions = ref<TransactionWithCategory[]>([]);
   // Recurring transactions
   const recurringTransactions = ref<RecurringTransaction[]>([]);
-  // Search results
-  const searchResults = ref<TransactionWithCategory[]>([]);
-  const isSearching = ref(false);
-  const transactionFilter = ref<SearchOptions | null>(null);
+  // The active filter of the Transactions view, without the period. Shallow, because IPC can't send proxies.
+  const transactionFilter = shallowRef<SearchOptions | null>(null);
+  const isSearching = computed(() => transactionFilter.value !== null);
+  // null until the first results arrive, so the list doesn't look empty in between
+  const searchResults = ref<TransactionWithCategory[] | null>(null);
 
   const databaseVersion = ref<number>(0);
 
@@ -408,9 +409,27 @@ export const useFinanceStore = defineStore("finance", () => {
     //ledgerPeriods.value = await window.electronAPI.getLedgerPeriods();
 
     // If deleted current period's year, reset to Global
-    if (currentLedgerMonth.value?.year === year) {
+    if (currentLedgerMonth.value?.year === year || selectedYear.value === year) {
       await clearPeriod();
     }
+  }
+
+  // The dates of the month or year selected in the sidebar.
+  const periodRange = computed(() => {
+    const year = currentLedgerMonth.value?.year ?? selectedYear.value;
+    if (!year) return null;
+    const month = currentLedgerMonth.value?.month;
+    return {
+      fromDate: toIsoDateString(new Date(year, month ? month - 1 : 0, 1)),
+      toDate: toIsoDateString(new Date(year, month ?? 12, 0)),
+    };
+  });
+
+  // A period and a date filter would contradict each other, so the last one chosen wins.
+  function dropDateFilter() {
+    if (!transactionFilter.value?.fromDate) return;
+    const filter = { ...transactionFilter.value, fromDate: null, toDate: null };
+    transactionFilter.value = hasSearchCriteria(filter) ? filter : null;
   }
 
   async function selectYear(year: number) {
@@ -421,9 +440,10 @@ export const useFinanceStore = defineStore("finance", () => {
     try {
       currentLedgerMonth.value = null;
       selectedYear.value = year;
+      dropDateFilter();
 
       // Fetch data for the selected year
-      await fetchTransactions(null, year);
+      await reloadTransactions();
       fetchPeriodSummarySync();
       await fetchMonthlyTrends(year);
 
@@ -443,6 +463,7 @@ export const useFinanceStore = defineStore("finance", () => {
 
     try {
       currentLedgerMonth.value = {year: year, month: month};
+      dropDateFilter();
       console.log(`[Store] currentPeriod set to:`, currentLedgerMonth.value);
 
       // Refresh periods list in case a new one was created
@@ -450,7 +471,7 @@ export const useFinanceStore = defineStore("finance", () => {
 
       // Fetch data for the selected period
       if (currentLedgerMonth.value) {
-        await fetchTransactions(toRaw(currentLedgerMonth.value));
+        await reloadTransactions();
         fetchPeriodSummarySync();
       }
 
@@ -473,7 +494,7 @@ export const useFinanceStore = defineStore("finance", () => {
       // Fetch Global Data
       await fetchRecentTransactions(); // Ensure recent list is up to date
       await refreshDashboardData(); // Refresh dashboard KPIs / Top Spending
-      await fetchTransactions(); // All transactions
+      await reloadTransactions(); // All transactions
       await fetchPeriodSummarySync(); // Global summary
     } catch (e) {
       error.value = e instanceof Error ? e.message : "Failed to load global data";
@@ -813,7 +834,7 @@ export const useFinanceStore = defineStore("finance", () => {
     if (newRec) {
       await fetchRecurringTransactions();
       // Refresh current transactions and account balances in case catch-up triggered
-      await fetchTransactions(currentLedgerMonth.value, selectedYear.value ?? undefined);
+      await reloadTransactions();
       await fetchAccounts();
     }
     return newRec;
@@ -824,7 +845,7 @@ export const useFinanceStore = defineStore("finance", () => {
     if (updated) {
       await fetchRecurringTransactions();
       // Refresh current transactions and account balances in case catch-up triggered
-      await fetchTransactions(currentLedgerMonth.value, selectedYear.value ?? undefined);
+      await reloadTransactions();
       await fetchAccounts();
     }
     return updated;
@@ -844,7 +865,7 @@ export const useFinanceStore = defineStore("finance", () => {
       await fetchRecurringTransactions();
       if (isActive) {
         // Refresh in case catch-up triggered on activation
-        await fetchTransactions(currentLedgerMonth.value, selectedYear.value ?? undefined);
+        await reloadTransactions();
         await fetchAccounts();
       }
     }
@@ -866,6 +887,12 @@ export const useFinanceStore = defineStore("finance", () => {
     console.log(`[Store] Fetched ${result.length} transactions`);
 
     transactions.value = result;
+  }
+
+  // Everything the Transactions view can show: the selected period and the active search.
+  async function reloadTransactions() {
+    await fetchTransactions(toRaw(currentLedgerMonth.value), selectedYear.value ?? undefined);
+    await runSearch();
   }
 
   async function fetchRecentTransactions(limit = 25) {
@@ -905,21 +932,11 @@ export const useFinanceStore = defineStore("finance", () => {
       transaction,
     );
 
-    const targetPeriodDate = transaction.date.split("-");
-    const targetPeriodMonth = Number(targetPeriodDate.at(1));
-
-
     // Refresh Data
     await fetchRecentTransactions();
     await refreshDashboardData();
-
-    // Only update main list if it matches current filter (Global or Specific Period)
-    if (!currentLedgerMonth.value || currentLedgerMonth.value.month === targetPeriodMonth) {
-        // Add to front if valid
-        transactions.value.unshift(newTransaction);
-        // Refresh summary
-        fetchPeriodSummarySync();
-    }
+    await reloadTransactions();
+    fetchPeriodSummarySync();
 
     // Refresh trends
     const yearToRefresh = currentLedgerMonth.value ? currentLedgerMonth.value.year : (selectedYear.value || new Date().getFullYear());
@@ -939,29 +956,8 @@ export const useFinanceStore = defineStore("finance", () => {
 
     const updated = await window.electronAPI.updateTransaction(id, updateInput);
     if (updated) {
-      const index = transactions.value.findIndex((t) => t.id === id);
-      if (index !== -1) {
-        // If the date changed such that it moves out of the current view (if period specific),
-        // we might want to remove it. But for simplicity, we just update it in place or re-fetch.
-        // Re-fetching is safer.
-        if (currentLedgerMonth.value) {
-            // Check if it still belongs?
-            // Easier to just re-fetch the list to be safe
-             await fetchTransactions(toRaw(currentLedgerMonth.value));
-        } else {
-             // Global mode, just update
-             transactions.value[index] = updated;
-        }
-      }
-
-      // Refresh search results if active
-      if (isSearching.value) {
-        const sIndex = searchResults.value.findIndex((t) => t.id === id);
-        if (sIndex !== -1) {
-          searchResults.value[sIndex] = updated;
-        }
-      }
-
+      // The edit can move it out of the period or the search, or change its place in the list
+      await reloadTransactions();
       await fetchRecentTransactions(); // Update dashboard list
       await refreshDashboardData();
       await fetchPeriodSummarySync(); // Refresh summary
@@ -982,7 +978,7 @@ export const useFinanceStore = defineStore("finance", () => {
       await fetchPeriodSummarySync(); // Refresh summary
 
       // Also remove from search results if present
-      if (isSearching.value) {
+      if (searchResults.value) {
         searchResults.value = searchResults.value.filter((t) => t.id !== id);
       }
       // Refresh trends
@@ -1004,7 +1000,7 @@ export const useFinanceStore = defineStore("finance", () => {
         await fetchPeriodSummarySync(); // Refresh summary
 
         // Also remove from search results if present
-        if (isSearching.value) {
+        if (searchResults.value) {
           searchResults.value = searchResults.value.filter((t) => !idSet.has(t.id));
         }
         // Refresh trends
@@ -1023,18 +1019,7 @@ export const useFinanceStore = defineStore("finance", () => {
       const safeIds = Array.from(ids);
       const success = await window.electronAPI.updateTransactionsCategory(safeIds, categoryId);
       if (success) {
-        // Safest to just refetch the list
-        if (currentLedgerMonth.value) {
-          await fetchTransactions(toRaw(currentLedgerMonth.value));
-        } else {
-          await fetchTransactions(null, selectedYear.value ?? undefined);
-        }
-        if (isSearching.value) {
-          // Refetch search results if possible, or just force user to search again
-          if (transactionFilter.value) {
-            await searchTransactions(toRaw(transactionFilter.value));
-          }
-        }
+        await reloadTransactions();
         await fetchRecentTransactions();
         await refreshDashboardData();
         await fetchPeriodSummarySync();
@@ -1054,15 +1039,7 @@ export const useFinanceStore = defineStore("finance", () => {
         const safeIds = Array.from(ids);
         const success = await window.electronAPI.updateTransactionsAccount(safeIds, accountId);
         if (success) {
-        // Re-fetch transactions
-        if (currentLedgerMonth.value) {
-          await fetchTransactions(toRaw(currentLedgerMonth.value));
-        } else {
-          await fetchTransactions(null, selectedYear.value ?? undefined);
-        }
-        if (isSearching.value && transactionFilter.value) {
-          await searchTransactions(toRaw(transactionFilter.value));
-        }
+        await reloadTransactions();
         await fetchRecentTransactions();
         await refreshDashboardData();
         await fetchPeriodSummarySync();
@@ -1579,42 +1556,44 @@ export const useFinanceStore = defineStore("finance", () => {
     }
   }
 
-  async function searchTransactions(options: SearchOptions) {
-    // If no criteria provided, clear search
-    const hasCriteria = 
-      (options.text && options.text.trim()) || 
-      (options.categoryIds && options.categoryIds.length > 0) ||
-      (options.accountIds && options.accountIds.length > 0) ||
-      options.fromDate || 
-      options.toDate ||
-      options.minAmount ||
-      options.maxAmount ||
-      options.type ||
-      options.sortOrder;
-
-    if (!hasCriteria) {
-      isSearching.value = false;
-      searchResults.value = [];
+  async function runSearch() {
+    const filter = transactionFilter.value;
+    if (!filter) {
+      searchResults.value = null;
       return;
     }
-    
-    isSearching.value = true;
     try {
-      searchResults.value = await window.electronAPI.searchTransactions(options);
+      const results = await window.electronAPI.searchTransactions({ ...filter, ...periodRange.value });
+      // A newer filter has its own results on the way
+      if (transactionFilter.value === filter) searchResults.value = results;
     } catch (e) {
       console.error("[Store] Search error:", e);
       error.value = "Failed to search transactions";
     }
   }
 
-  function clearSearch() {
-    isSearching.value = false;
-    searchResults.value = [];
-    transactionFilter.value = null;
+  async function searchTransactions(options: SearchOptions) {
+    transactionFilter.value = hasSearchCriteria(options) ? options : null;
+    if (options.fromDate && periodRange.value) {
+      await clearPeriod(); // Also runs the search
+    } else {
+      await runSearch();
+    }
   }
 
-  function setTransactionFilter(filter: SearchOptions | null) {
-    transactionFilter.value = filter;
+  // Changes only the given parts of the active filter.
+  async function updateTransactionFilter(changes: SearchOptions) {
+    await searchTransactions({ ...transactionFilter.value, ...changes });
+  }
+
+  function clearSearch() {
+    transactionFilter.value = null;
+    searchResults.value = null;
+  }
+
+  async function clearAllFilters() {
+    clearSearch();
+    if (periodRange.value) await clearPeriod();
   }
 
   // ============================================
@@ -2202,6 +2181,7 @@ export const useFinanceStore = defineStore("finance", () => {
   return {
     // State
     currentLedgerMonth,
+    periodRange,
     selectedYear,
     ledgerYears,
     ledgerMonths,
@@ -2285,7 +2265,7 @@ export const useFinanceStore = defineStore("finance", () => {
     editRecurringTransaction,
     removeRecurringTransaction,
     toggleRecurringTransaction,
-    fetchTransactions,
+    reloadTransactions,
     fetchRecentTransactions,
     loadDashboard,
     refreshDashboardData,
@@ -2315,8 +2295,9 @@ export const useFinanceStore = defineStore("finance", () => {
     bulkEditCategory,
     bulkEditAccount,
     searchTransactions,
+    updateTransactionFilter,
     clearSearch,
-    setTransactionFilter,
+    clearAllFilters,
     fetchAccounts,
     fetchAccountTypes,
     removeAccount,

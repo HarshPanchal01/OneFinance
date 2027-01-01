@@ -2,15 +2,15 @@
 
 What each release is for, in order, and how to ship one. Version numbers and support dates were checked on 2026-12-30, so check them again before starting a release.
 
-## v2.2.1: bug fixes
+## v2.2.2: transaction filters
 
 All done, no schema change.
 
-1. **Holdings:** adding a holding or importing a file left only one account's holdings in memory. The others showed "No holdings", Adjust Cash started from a wrong amount, and exports made at that moment were incomplete.
-2. **Spell checker:** off, so Chromium no longer downloads a word list from Google on Windows and Linux.
-3. **1.x exports:** the message no longer gives advice that can't work. Importing them isn't planned: they were never accepted by any 2.x version, and 1.x was hardly downloaded.
-4. **Debt planner:** compares the results of both strategies instead of the first debt they target.
-5. **Investments:** the market value no longer runs into the Buy button in windows below about 1600px.
+1. **Add Transaction** is also there while a filter is active, and the list shows the new transaction right away.
+2. **Visible filters:** every filter is a chip with its own ×, also a month from the sidebar or a schedule. A month combines with the other filters.
+3. **Uncategorized:** a new choice in the label filter. The expense breakdown and the dashboard's Top Spending open it. "Others" in the breakdown opens its transactions too.
+4. **Deleting a transaction** from its row works again. The confirmation was lost when bulk actions were added.
+5. **Smaller fixes:** no more search that can't be cleared, a month no longer lists other years' new transactions, and Insights no longer opens with one month of data after a shortcut.
 
 ## v2.3.0: major dependency updates
 
@@ -71,6 +71,7 @@ Replace `X.Y.Z` with the version. Releases are built from the release branch, no
 
 ## Released
 
+- **v2.2.1** (2026-12-31): holdings that seemed to disappear, no more word list download, a debt planner that compares results, and a clear message for 1.x exports. Full list in the [release notes](https://github.com/HarshPanchal01/OneFinance/releases/tag/v2.2.1).
 - **v2.2.0** (2026-12-31): safer password changes and backups, stronger encryption of backups and exports, a locked-down app window, Electron 45, larger display on large windows, hidden watchlist stocks, and a working Start on Login for the AppImage. Full list in the [release notes](https://github.com/HarshPanchal01/OneFinance/releases/tag/v2.2.0).
 - **v2.1.0** (2026-12-31): layout that uses the space on large and small windows, local-day date fixes, missed dividends fixed plus "Check dividends", "Last 12 Months" instead of "YTD", and updated docs. Full list in the [release notes](https://github.com/HarshPanchal01/OneFinance/releases/tag/v2.1.0).
 - **v2.0.0** (2026-07-12): database encryption with a master password, lock on idle, encrypted backups, dashboard redesign, budgets, savings goals, dividends, multi-currency holdings, spending calendar, auto-categorization rules, command palette, and custom shortcuts. Full list in the [release notes](https://github.com/HarshPanchal01/OneFinance/releases/tag/v2.0.0).

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, toRaw } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useFinanceStore } from "@/stores/finance";
 import { useSettingsStore } from "@/stores/settings";
 import { useFormatter } from "@/composables/useFormatter";
+import ActiveFilters from "@/components/ActiveFilters.vue";
 import TransactionItem from "@/components/TransactionItem.vue";
 import TransactionModal from "@/components/TransactionModal.vue";
 import ConfirmationModal from "@/components/ConfirmationModal.vue";
@@ -32,23 +33,12 @@ const {
 void confirmModal;
 
 onMounted(() => {
-  // If a period is already selected (from Sidebar), fetch for that period.
-  // If not (Global Mode), fetch all.
-  const ledgerMonth = toRaw(store.currentLedgerMonth) ?? undefined;
-  
-  if (ledgerMonth) {
-    store.fetchTransactions(ledgerMonth);
-  } else if (store.selectedYear) {
-    store.fetchTransactions(null, store.selectedYear);
-  } else {
-    store.fetchTransactions();
-  }
+  void store.reloadTransactions();
 });
 
 // Filtered transactions
 const filteredTransactions = computed(() => {
-  // If searching globally, use search results as base
-  return store.isSearching ? store.searchResults : store.transactions;
+  return store.searchResults ?? store.transactions;
 });
 
 // Summary for filtered transactions
@@ -71,6 +61,12 @@ function goToAccount(accountId: number) {
 
 // --- Multi-Select & Bulk Actions ---
 const selectedTransactionIds = ref<number[]>([]);
+
+// A bulk action must never touch rows that the current filter hides.
+watch(filteredTransactions, (list) => {
+  const listed = new Set(list.map(t => t.id));
+  selectedTransactionIds.value = selectedTransactionIds.value.filter(id => listed.has(id));
+});
 
 const selectableTransactions = computed(() => {
   return filteredTransactions.value.filter(t => t.type !== 'transfer');
@@ -154,22 +150,14 @@ async function handleBulkAccount(accountId: number | null) {
         <h2 class="text-xl font-bold text-gray-900 dark:text-white">
           {{ store.isSearching ? 'Search Results' : 'Transactions' }}
         </h2>
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          <span v-if="store.isSearching">Global Search</span>
-          <span v-else-if="store.currentLedgerMonth">
-            {{ store.currentLedgerMonth?.month }}/{{ store.currentLedgerMonth?.year }}
-          </span>
-          <span v-else-if="store.selectedYear">
-            {{ store.selectedYear }} (All Months)
-          </span>
-          <span v-else>All Transactions</span>
-          ({{ filteredTransactions.length }})
-        </p>
+        <div class="flex flex-wrap items-center gap-2 mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+          <span>{{ filteredTransactions.length }} {{ filteredTransactions.length === 1 ? 'transaction' : 'transactions' }}</span>
+          <ActiveFilters />
+        </div>
       </div>
 
       <button
-        v-if="!store.isSearching"
-        class="inline-flex items-center px-4 py-2 bg-primary-500 dark:bg-primary-900/40 text-white dark:text-primary-300 hover:bg-primary-600 dark:hover:bg-primary-900/60 rounded-lg font-medium transition-colors"
+        class="inline-flex shrink-0 items-center px-4 py-2 bg-primary-500 dark:bg-primary-900/40 text-white dark:text-primary-300 hover:bg-primary-600 dark:hover:bg-primary-900/60 rounded-lg font-medium transition-colors"
         @click="openCreateModal"
       >
         <i class="pi pi-plus mr-2" />
@@ -238,7 +226,7 @@ async function handleBulkAccount(accountId: number | null) {
         </p>
         <p class="text-sm mt-1">
           {{
-            store.isSearching
+            store.isSearching || store.periodRange
               ? "Try adjusting your filters"
               : "Add your first transaction to get started!"
           }}
@@ -289,6 +277,7 @@ async function handleBulkAccount(accountId: number | null) {
       @saved="closeModal"
     />
 
+    <ConfirmationModal ref="confirmModal" />
     <ConfirmationModal ref="bulkActionConfirmModal" />
     <ErrorModal ref="errorModal" />
 

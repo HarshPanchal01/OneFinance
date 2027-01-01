@@ -25,8 +25,8 @@ function openTransactions(categoryId?: number | null) {
     toDate: toIsoDateString(endDate),
     type: "expense",
   };
-  if (categoryId != null) filter.categoryIds = [categoryId];
-  store.setTransactionFilter(filter);
+  if (categoryId === null) filter.uncategorized = true;
+  else if (categoryId !== undefined) filter.categoryIds = [categoryId];
   store.searchTransactions(filter);
   emit("navigate-transactions");
 }
@@ -113,9 +113,8 @@ const rows = computed(() => {
           <li
             v-for="row in rows"
             :key="row.categoryId ?? 'uncategorized'"
-            class="space-y-1.5"
-            :class="row.categoryId != null ? 'cursor-pointer hover:opacity-70 transition-opacity' : ''"
-            @click="row.categoryId != null && openTransactions(row.categoryId)"
+            class="space-y-1.5 cursor-pointer hover:opacity-70 transition-opacity"
+            @click="openTransactions(row.categoryId)"
           >
             <div class="flex items-center justify-between gap-2">
               <span class="inline-flex items-center gap-2 min-w-0">

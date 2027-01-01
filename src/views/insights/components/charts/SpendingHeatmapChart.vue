@@ -233,7 +233,6 @@ function onDayClick(cell: DayCell) {
     toDate: cell.iso,
     type: "expense" as const,
   };
-  store.setTransactionFilter(filter);
   store.searchTransactions(filter);
 }
 </script>

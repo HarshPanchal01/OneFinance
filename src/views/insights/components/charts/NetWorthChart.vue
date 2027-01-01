@@ -128,7 +128,6 @@ const chartOptions = computed(() => {
             toDate: toIsoDateString(endDate)
           };
 
-          store.setTransactionFilter(filter);
           store.searchTransactions(filter);
         }
       }

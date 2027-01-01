@@ -202,7 +202,7 @@ async function submitForm() {
   closeDialog();
 
   await store.fetchAccounts();
-  await store.fetchTransactions(store.currentLedgerMonth, store.selectedYear ?? undefined);
+  await store.reloadTransactions();
   store.fetchPeriodSummarySync();
   state.accountArray = store.accounts.filter(() => true);
 }
