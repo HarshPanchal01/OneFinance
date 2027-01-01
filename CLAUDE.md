@@ -117,7 +117,7 @@ The page can reach all data through `electronAPI`, so nothing but the app may ru
   - **Asset** — Non-liquid physical holdings (Property, Vehicles)
   - **Investment** — Financial portfolios with individual holdings
 - Global/Year/Period view management
-- Transaction filtering: `isSearching`, `searchResults`, `transactionFilter`
+- Transaction filtering: see **Transaction Filters** below
 
 ## Development
 
@@ -183,8 +183,15 @@ The project is **CommonJS** — `package.json` has **no `"type": "module"`**, an
 
 ### Layout
 - **Sidebar:** Dashboard, Accounts, Investments, Transactions, Schedules, Budgets, Goals, Insights (a group: General + Portfolio), Calculators, Labels, Settings, then the ledger years.
-- **TopBar:** Only visible in Transactions view. Cleared on navigation away. Filters: Label, Account, Date, Amount, Type.
+- **TopBar:** Only visible in Transactions view. Cleared on navigation away. Filters: Label (also Uncategorized), Account, Date, Amount, Type.
 - **Scrolling:** Main content area is anchored. Individual views manage their own internal scroll. Summary cards/headers stay locked.
+
+### Transaction Filters
+- **One source:** `transactionFilter` in the store (`null` = no filter). The TopBar, the chips, charts and other views all change it through `searchTransactions` (replaces it) or `updateTransactionFilter` (changes parts of it), and never keep a copy. Setting it opens the Transactions view (the `isSearching` watcher in `App.vue`).
+- **Period:** the sidebar's month or year is a filter too (`periodRange`) and combines with the others. It and a date filter replace each other. It ends when the user leaves the Transactions view, because `transactions` holds only that period and the insights read it.
+- **Chips:** `ActiveFilters.vue` shows every active filter with its own ×. A new filter needs a chip, or the user can't see or remove it.
+- **Keeping the list current:** call `reloadTransactions()` after anything that changes transactions. It fetches the period and repeats the search. Never add or replace rows by hand.
+- **Uncategorized:** `uncategorized: true` finds transactions without a category, except plain transfers, which never have one.
 
 ### Dashboard (Widget Overview)
 `src/views/DashboardView.vue` is a period-scoped overview; its widgets live in `src/views/dashboard/components/`. Layout (top→bottom): header (title + Customize + period selector + Add) · KPI strip (Income / Expenses / Cash Flow) · net-worth hero · details row (Recent Transactions / Spending / Upcoming Bills / Watchlist). The hero takes about a quarter of the window height (`clamp(12.5rem, 27vh, 24rem)`) and the details row fills the rest, so the whole view fits one screen with no page scroll. The cards show as many rows as fit (`useFitCount`, at least 5 transactions, 6 categories and 3 goals) and scroll inside when the window is small. `RecentTransactionsWidget.vue` uses the `compact` form of `TransactionItem.vue`.
