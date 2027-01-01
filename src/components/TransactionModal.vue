@@ -95,8 +95,13 @@ watch(
           const typeObj = store.accountTypes.find(t => t.id === a.accountTypeId);
           return typeObj?.classification !== 'asset' && typeObj?.classification !== 'investment';
         });
-        const defaultAccount = validAccounts.find(a => a.isDefault);
-        
+        // With a list of one account, start with that account, so the new transaction shows up in it
+        const filteredAccountIds = store.transactionFilter?.accountIds ?? [];
+        const filteredAccount = filteredAccountIds.length === 1
+          ? validAccounts.find(a => a.id === filteredAccountIds[0])
+          : undefined;
+        const defaultAccount = filteredAccount ?? validAccounts.find(a => a.isDefault);
+
         form.value = {
           title: "",
           amount: 0,

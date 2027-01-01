@@ -46,8 +46,6 @@ const currentView = ref<ViewName>("dashboard");
 
 // Cross-view state
 const activeAccountId = ref<number | null>(null);
-const activeFilterAccountId = ref<number | null>(null);
-const activeFilterRecurringId = ref<number | null>(null);
 const activeHighlightSymbol = ref<string | null>(null);
 const activeHighlightRecurringId = ref<number | null>(null);
 
@@ -60,6 +58,13 @@ watch(
     }
   }
 );
+
+// The sidebar's month or year is a filter of the Transactions view, so it ends there too.
+// Otherwise a shortcut like Ctrl+I would open Insights with one month of data.
+// While locked the database is closed, so it waits for the unlock.
+watch([currentView, authUnlocked], ([view, unlocked]) => {
+  if (unlocked && view !== "transactions" && store.periodRange) void store.clearPeriod();
+});
 
 // Quick add transaction modal
 const showQuickAddModal = ref(false);
@@ -102,14 +107,11 @@ function navigateTo(view: string) {
   
   // Clear cross-view state on manual navigation
   activeAccountId.value = null;
-  activeFilterAccountId.value = null;
-  activeFilterRecurringId.value = null;
   activeHighlightSymbol.value = null;
   activeHighlightRecurringId.value = null;
 
   if (view === "dashboard") {
-    // Keep the current period context when going to Dashboard
-    // But fetch summary to ensure cards are up to date
+    // Ensure the cards are up to date
     store.fetchPeriodSummarySync();
   }
   // Transactions logic is handled by Sidebar emitting specific events or store actions
@@ -123,12 +125,7 @@ function handleRequestEditAccount(id: number) {
 }
 
 function handleRequestViewTransactions(id: number, type: 'account' | 'recurring' = 'account') {
-  if (type === 'account') {
-    activeFilterAccountId.value = id;
-  } else if (type === 'recurring') {
-    activeFilterRecurringId.value = id;
-  }
-  currentView.value = "transactions";
+  void store.searchTransactions(type === 'account' ? { accountIds: [id] } : { recurringId: id });
 }
 
 // Dashboard watchlist → Investments. A holding click expands its account(s) and
@@ -218,7 +215,7 @@ async function initializeApp() {
   window.electronAPI.onRecurringProcessed(async () => {
     console.log("Background recurring transactions processed, refreshing...");
     await store.fetchRecurringTransactions();
-    await store.fetchTransactions(store.currentLedgerMonth, store.selectedYear ?? undefined);
+    await store.reloadTransactions();
     await store.fetchAccounts();
     store.fetchPeriodSummarySync();
   });
@@ -226,7 +223,7 @@ async function initializeApp() {
   // Listen for background savings interest
   window.electronAPI.onSavingsInterestProcessed(async () => {
     console.log("Background savings interest processed, refreshing...");
-    await store.fetchTransactions(store.currentLedgerMonth, store.selectedYear ?? undefined);
+    await store.reloadTransactions();
     await store.fetchAccounts();
     store.fetchPeriodSummarySync();
   });
@@ -276,7 +273,7 @@ async function initializeApp() {
 // caught up on recurring transactions / savings interest; pull the latest data.
 async function refreshAfterUnlock() {
   await store.fetchRecurringTransactions();
-  await store.fetchTransactions(store.currentLedgerMonth, store.selectedYear ?? undefined);
+  await store.reloadTransactions();
   await store.fetchAccounts();
   store.fetchPeriodSummarySync();
   // Refresh quotes so the dashboard watchlist's day-change repopulates — the
@@ -339,8 +336,6 @@ function handleKeydown(e: KeyboardEvent) {
       <!-- Top Bar -->
       <TopBar 
         v-if="currentView === 'transactions'" 
-        :initial-account-id="activeFilterAccountId"
-        :initial-recurring-id="activeFilterRecurringId"
       />
 
       <!-- Content Area -->

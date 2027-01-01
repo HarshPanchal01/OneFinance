@@ -67,6 +67,25 @@ describe("a database made by v2.1.0", () => {
     expect(db.getInvestmentHoldings().find((h) => h.symbol === "NEW")?.quantity).toBe(0);
   });
 
+  it("finds transactions without a category, but not plain transfers", () => {
+    unlock(PASSWORD);
+    const [from, to] = db.getAccounts().map((a) => a.id);
+    const [category, otherCategory] = db.getCategories().map((c) => c.id);
+    const base = { amount: 5, date: "2026-06-10", accountId: from };
+    db.createTransaction({ ...base, title: "no label", type: "expense" });
+    db.createTransaction({ ...base, title: "label", type: "expense", categoryId: category });
+    db.createTransaction({ ...base, title: "other label", type: "expense", categoryId: otherCategory });
+    db.createTransaction({ ...base, title: "plain transfer", type: "transfer", transferAccountId: to });
+    db.createTransaction({ ...base, title: "debt payment", type: "transfer", transferAccountId: to, isExpenseTransfer: true });
+
+    const titles = (options: object) =>
+      db.searchTransactions({ fromDate: "2026-06-10", toDate: "2026-06-10", ...options }).map((t) => t.title).sort();
+    expect(titles({ uncategorized: true })).toEqual(["debt payment", "no label"]);
+    expect(titles({ uncategorized: true, categoryIds: [category] })).toEqual(["debt payment", "label", "no label"]);
+    expect(titles({ categoryIds: [category] })).toEqual(["label"]);
+    expect(titles({ uncategorized: true, type: "expense", text: "no" })).toEqual(["no label"]);
+  });
+
   it("is refused with a wrong password and left unchanged", () => {
     const before = fs.readFileSync(dbFile);
     expect(() => db.openDatabase("another password")).toThrow(db.WrongPasswordError);

@@ -264,6 +264,7 @@ export interface DailyTransactionSum {
 export interface SearchOptions {
   text?: string;
   categoryIds?: number[];
+  uncategorized?: boolean; // Adds transactions without a category to categoryIds
   accountIds?: number[];
   recurringId?: number;
   fromDate?: string | null;

@@ -25,6 +25,7 @@ const topCategories = computed(() => {
 
   const result = top.map((c) => ({
     ...c,
+    categoryIds: [c.categoryId],
     percentage: totalExpenses.value > 0 ? (c.total / totalExpenses.value) * 100 : 0,
   }));
 
@@ -32,6 +33,7 @@ const topCategories = computed(() => {
     const othersTotal = others.reduce((sum, c) => sum + c.total, 0);
     result.push({
       categoryId: null,
+      categoryIds: others.map((c) => c.categoryId),
       categoryName: "Others",
       categoryColor: "#9ca3af",
       categoryIcon: "pi-ellipsis-h",
@@ -83,22 +85,16 @@ const categoryOptions = computed(() => ({
   },
   onClick: (_event: any, elements: any[]) => {
     if (elements && elements.length > 0) {
-      const index = elements[0].index;
-      const category = topCategories.value[index];
-      
-      if (category.categoryId) {
-        const { startDate, endDate } = getDateRange(props.timeRange, store.transactions, props.customRange);
-        
-        const filter = {
-          categoryIds: [category.categoryId],
-          fromDate: toIsoDateString(startDate),
-          toDate: toIsoDateString(endDate),
-          type: 'expense' as const
-        };
+      const { categoryIds } = topCategories.value[elements[0].index];
+      const { startDate, endDate } = getDateRange(props.timeRange, store.transactions, props.customRange);
 
-        store.setTransactionFilter(filter);
-        store.searchTransactions(filter);
-      }
+      store.searchTransactions({
+        categoryIds: categoryIds.filter((id) => id != null),
+        uncategorized: categoryIds.some((id) => id == null),
+        fromDate: toIsoDateString(startDate),
+        toDate: toIsoDateString(endDate),
+        type: 'expense',
+      });
     }
   }
 }));

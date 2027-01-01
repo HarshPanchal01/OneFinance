@@ -2,28 +2,39 @@
 import { ref, watch, computed, onMounted, onUnmounted } from "vue";
 import { useFinanceStore } from "@/stores/finance";
 import DatePicker from "primevue/datepicker";
-import { toIsoDateString } from "@/utils";
+import { parseIsoDate, toIsoDateString } from "@/utils";
 import AmountInput from "@/components/AmountInput.vue";
-
-const props = defineProps<{
-  initialAccountId?: number | null;
-  initialRecurringId?: number | null;
-}>();
+import type { SearchOptions } from "@/types";
 
 const store = useFinanceStore();
-const searchText = ref("");
 const searchInput = ref<HTMLInputElement | null>(null);
 
-// Search State
-const selectedCategoryIds = ref<number[]>([]);
-const selectedAccountIds = ref<number[]>([]);
-const selectedRecurringId = ref<number | null>(null);
- 
+// The active filter lives in the store, because charts, other views and the chips change it too.
+const filter = computed<SearchOptions>(() => store.transactionFilter ?? {});
+const selectedCategoryIds = computed(() => filter.value.categoryIds ?? []);
+const selectedAccountIds = computed(() => filter.value.accountIds ?? []);
+const labelCount = computed(() => selectedCategoryIds.value.length + (filter.value.uncategorized ? 1 : 0));
+const typeFilter = computed(() => filter.value.type ?? 'all');
+const sortOrder = computed(() => filter.value.sortOrder ?? 'desc');
+const hasAmountFilter = computed(() => filter.value.minAmount != null || filter.value.maxAmount != null);
+// The sidebar's month or year counts as the date filter
+const activeDates = computed(() => {
+  const { fromDate, toDate } = filter.value;
+  return fromDate ? { fromDate, toDate: toDate ?? null } : store.periodRange;
+});
+
+// Inputs that only apply once the user confirms them
+const searchText = ref("");
 const dateRange = ref<any>(null);
 const minAmount = ref<number | null>(null);
 const maxAmount = ref<number | null>(null);
-const typeFilter = ref<'all' | 'income' | 'expense' | 'transfer'>('all');
-const sortOrder = ref<'desc' | 'asc' | 'amount-desc' | 'amount-asc'>('desc');
+
+watch(() => filter.value.text, (text) => { searchText.value = text ?? ""; }, { immediate: true });
+watch(() => filter.value.minAmount, (amount) => { minAmount.value = amount ?? null; }, { immediate: true });
+watch(() => filter.value.maxAmount, (amount) => { maxAmount.value = amount ?? null; }, { immediate: true });
+watch(activeDates, (dates) => {
+  dateRange.value = dates ? [parseIsoDate(dates.fromDate), dates.toDate ? parseIsoDate(dates.toDate) : null] : null;
+}, { immediate: true });
 
 // Label Picker State
 const showLabelPicker = ref(false);
@@ -61,14 +72,15 @@ function isCategorySelected(id: number): boolean {
   return selectedCategoryIds.value.includes(id);
 }
 
-// Toggle a category selection
-async function toggleCategory(id: number) {
-  if (selectedCategoryIds.value.includes(id)) {
-    selectedCategoryIds.value = selectedCategoryIds.value.filter(cId => cId !== id);
-  } else {
-    selectedCategoryIds.value.push(id);
-  }
-  await handleSearch();
+// Typed text applies together with any other change
+function applyFilter(changes: SearchOptions = {}) {
+  void store.updateTransactionFilter({ text: searchText.value, ...changes });
+}
+
+const toggled = (ids: number[], id: number) => ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id];
+
+function toggleCategory(id: number) {
+  applyFilter({ categoryIds: toggled(selectedCategoryIds.value, id) });
 }
 
 // Helper to check if an account is selected
@@ -76,31 +88,33 @@ function isAccountSelected(id: number): boolean {
   return selectedAccountIds.value.includes(id);
 }
 
-// Toggle an account selection
-async function toggleAccount(id: number) {
-  if (selectedAccountIds.value.includes(id)) {
-    selectedAccountIds.value = selectedAccountIds.value.filter(aId => aId !== id);
-  } else {
-    selectedAccountIds.value.push(id);
-  }
-  await handleSearch();
+function toggleAccount(id: number) {
+  applyFilter({ accountIds: toggled(selectedAccountIds.value, id) });
 }
 
 function applyAmountFilter() {
-  handleSearch();
+  applyFilter({ minAmount: minAmount.value, maxAmount: maxAmount.value });
   showAmountPicker.value = false;
 }
 
 function selectType(type: 'all' | 'income' | 'expense' | 'transfer') {
-  typeFilter.value = type;
-  handleSearch();
+  applyFilter({ type: type === 'all' ? null : type });
   showTypePicker.value = false;
 }
 
-function selectSort(order: 'desc' | 'asc' | 'amount-desc' | 'amount-asc') {
-  sortOrder.value = order;
-  handleSearch();
+function selectSort(order: SearchOptions["sortOrder"]) {
+  applyFilter({ sortOrder: order });
   showSortPicker.value = false;
+}
+
+// Runs when the calendar closes, also when nothing was chosen
+function applyDates() {
+  const [from, to] = dateRange.value ?? [];
+  if (!from) return;
+  const fromDate = toIsoDateString(from);
+  const toDate = to ? toIsoDateString(to) : null;
+  if (fromDate === activeDates.value?.fromDate && toDate === activeDates.value.toDate) return;
+  applyFilter({ fromDate, toDate });
 }
 
 // Filter categories for the picker list
@@ -108,6 +122,7 @@ const pickerCategories = computed(() => {
   const term = labelSearch.value.toLowerCase();
   return store.categories.filter(c => c.name.toLowerCase().includes(term));
 });
+const showUncategorized = computed(() => "uncategorized".includes(labelSearch.value.toLowerCase()));
 
 // Filter accounts for the picker list
 const pickerAccounts = computed(() => {
@@ -172,60 +187,21 @@ function togglePicker(picker: 'label' | 'account' | 'amount' | 'type' | 'sort') 
   }
 }
 
-async function handleSearch() {
-  // Format dates
-  let fromDate: string | null = null;
-  let toDate: string | null = null;
-
-  if (dateRange.value && dateRange.value[0]) {
-    fromDate = toIsoDateString(dateRange.value[0]);
-    if (dateRange.value[1]) {
-      toDate = toIsoDateString(dateRange.value[1]);
-    }
-  }
-  
-  await store.searchTransactions({
-    text: searchText.value,
-    categoryIds: [...selectedCategoryIds.value],
-    accountIds: [...selectedAccountIds.value],
-    recurringId: selectedRecurringId.value ?? undefined,
-    fromDate,
-    toDate,
-    minAmount: minAmount.value,
-    maxAmount: maxAmount.value,
-    type: typeFilter.value === 'all' ? null : typeFilter.value,
-    sortOrder: sortOrder.value
-  });
-}
-
 function clear() {
   searchText.value = "";
-  selectedCategoryIds.value = [];
-  selectedAccountIds.value = [];
-  selectedRecurringId.value = null;
-  dateRange.value = null;
   minAmount.value = null;
   maxAmount.value = null;
-  typeFilter.value = 'all';
-  sortOrder.value = 'desc';
-  store.clearSearch();
+  void store.clearAllFilters();
   searchInput.value?.focus();
 }
 
-// Keyboard shortcuts
+// Press '/' to focus search
 function handleKeydown(e: KeyboardEvent) {
-  // Press '/' to focus search
   const isInputFocused = document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA';
   
   if (e.key === "/" && !isInputFocused && !showLabelPicker.value && !showAmountPicker.value && !showAccountPicker.value && !showTypePicker.value && !showSortPicker.value) {
     e.preventDefault();
     searchInput.value?.focus();
-    return;
-  }
-
-  // Search on Enter
-  if (e.key === "Enter" && !showLabelPicker.value && !showAmountPicker.value && !showAccountPicker.value && !showTypePicker.value && !showSortPicker.value) {
-    handleSearch();
   }
 }
 
@@ -249,21 +225,6 @@ function handleClickOutside(e: MouseEvent) {
   }
 }
 
-async function checkInitialFilters() {
-  let needsSearch = false;
-  if (props.initialAccountId) {
-    selectedAccountIds.value = [props.initialAccountId];
-    needsSearch = true;
-  }
-  if (props.initialRecurringId) {
-    selectedRecurringId.value = props.initialRecurringId;
-    needsSearch = true;
-  }
-  if (needsSearch) {
-    await handleSearch();
-  }
-}
-
 onMounted(async () => {
   window.addEventListener("keydown", handleKeydown);
   window.addEventListener("click", handleClickOutside);
@@ -278,34 +239,6 @@ onMounted(async () => {
   if (store.recurringTransactions.length === 0) {
     await store.fetchRecurringTransactions();
   }
-
-  // Sync state from store transactionFilter (if initiated from another view)
-  if (store.transactionFilter) {
-    const f = store.transactionFilter;
-    if (f.text) searchText.value = f.text;
-    if (f.categoryIds) selectedCategoryIds.value = [...f.categoryIds];
-    if (f.accountIds) selectedAccountIds.value = [...f.accountIds];
-    if (f.recurringId) selectedRecurringId.value = f.recurringId;
-    if (f.fromDate) {
-      const start = new Date(f.fromDate + 'T00:00:00'); 
-      const end = f.toDate ? new Date(f.toDate + 'T00:00:00') : new Date(start);
-      dateRange.value = [start, end];
-    }
-    if (f.minAmount !== undefined && f.minAmount !== null) minAmount.value = f.minAmount;
-    if (f.maxAmount !== undefined && f.maxAmount !== null) maxAmount.value = f.maxAmount;
-    if (f.type) typeFilter.value = f.type;
-    if (f.sortOrder) sortOrder.value = f.sortOrder;
-  }
-
-  checkInitialFilters();
-});
-
-watch(() => props.initialAccountId, () => {
-  checkInitialFilters();
-});
-
-watch(() => props.initialRecurringId, () => {
-  checkInitialFilters();
 });
 
 onUnmounted(() => {
@@ -399,13 +332,13 @@ onUnmounted(() => {
           >
             <i
               class="pi pi-tags"
-              :class="selectedCategoryIds.length > 0 ? 'text-primary-500' : ''"
+              :class="labelCount > 0 ? 'text-primary-500' : ''"
             />
             <span
-              v-if="selectedCategoryIds.length > 0"
+              v-if="labelCount > 0"
               class="text-xs font-bold bg-primary-100 text-primary-700 px-1 rounded"
             >
-              {{ selectedCategoryIds.length }}
+              {{ labelCount }}
             </span>
           </button>
 
@@ -428,7 +361,7 @@ onUnmounted(() => {
             
             <div class="max-h-60 overflow-y-auto p-1 space-y-0.5">
               <div
-                v-if="pickerCategories.length === 0"
+                v-if="pickerCategories.length === 0 && !showUncategorized"
                 class="px-3 py-2 text-sm text-gray-500 text-center"
               >
                 No labels found
@@ -453,6 +386,20 @@ onUnmounted(() => {
                 />
                 <span class="text-gray-900 dark:text-white truncate flex-1">{{ category.name }}</span>
               </button>
+              <button
+                v-if="showUncategorized"
+                class="w-full flex items-center gap-2 px-3 py-2 text-sm text-left rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                @click.stop="applyFilter({ uncategorized: !filter.uncategorized })"
+              >
+                <input
+                  type="checkbox"
+                  :checked="filter.uncategorized"
+                  class="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800 pointer-events-none"
+                  tabindex="-1"
+                />
+                <i class="pi pi-tag text-gray-400" />
+                <span class="text-gray-900 dark:text-white truncate flex-1">Uncategorized</span>
+              </button>
             </div>
           </div>
         </div>
@@ -468,7 +415,7 @@ onUnmounted(() => {
             :hide-on-range-selection="true"
             date-format="yy-mm-dd"
             class="absolute inset-0 w-full h-full opacity-0 pointer-events-none"
-            @hide="handleSearch"
+            @hide="applyDates"
           />
            
           <button
@@ -478,10 +425,10 @@ onUnmounted(() => {
           >
             <i
               class="pi pi-calendar"
-              :class="dateRange ? 'text-primary-500' : ''"
+              :class="activeDates ? 'text-primary-500' : ''"
             />
             <span
-              v-if="dateRange"
+              v-if="activeDates"
               class="w-2 h-2 rounded-full bg-primary-500 absolute top-1 right-1"
             />
           </button>
@@ -499,10 +446,10 @@ onUnmounted(() => {
           >
             <i
               class="pi pi-dollar"
-              :class="(minAmount !== null || maxAmount !== null) ? 'text-primary-500' : ''"
+              :class="hasAmountFilter ? 'text-primary-500' : ''"
             />
             <span
-              v-if="(minAmount !== null || maxAmount !== null)"
+              v-if="hasAmountFilter"
               class="w-2 h-2 rounded-full bg-primary-500 absolute top-1 right-1"
             />
           </button>
@@ -666,13 +613,13 @@ onUnmounted(() => {
           type="text"
           placeholder="Search transactions..."
           class="flex-grow py-2 pr-20 bg-transparent border-none focus:ring-0 focus:outline-none text-gray-900 dark:text-white placeholder-gray-400 min-w-0"
-          @keydown="handleKeydown"
+          @keydown.enter="applyFilter()"
         />
 
         <!-- Actions (Right) -->
         <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 z-10">
           <button
-            v-if="searchText || selectedCategoryIds.length > 0 || selectedAccountIds.length > 0 || dateRange || minAmount !== null || maxAmount !== null || typeFilter !== 'all' || sortOrder !== 'desc'"
+            v-if="searchText || store.isSearching || store.periodRange"
             class="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
             title="Clear Filters"
             @click="clear"
@@ -683,7 +630,7 @@ onUnmounted(() => {
           <button
             class="p-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
             title="Search"
-            @click="handleSearch"
+            @click="applyFilter()"
           >
             <i class="pi pi-search" />
           </button>

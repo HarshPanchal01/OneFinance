@@ -64,7 +64,6 @@ function openBreakdown(categoryId: number) {
     type: "expense",
     categoryIds: [categoryId],
   };
-  store.setTransactionFilter(filter);
   store.searchTransactions(filter);
   emit("navigate-transactions");
 }

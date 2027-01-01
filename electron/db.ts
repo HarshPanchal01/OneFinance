@@ -1314,7 +1314,7 @@ export function searchTransactions(
   options: SearchOptions,
   limit?: number
 ): TransactionWithCategory[] {
-  const { text = "", categoryIds = [], accountIds = [], recurringId, fromDate, toDate, minAmount, maxAmount, type, sortOrder = 'desc' } = options;
+  const { text = "", categoryIds = [], uncategorized = false, accountIds = [], recurringId, fromDate, toDate, minAmount, maxAmount, type, sortOrder = 'desc' } = options;
   const searchTerm = `%${text.trim()}%`;
 
   let sql = `
@@ -1348,10 +1348,17 @@ export function searchTransactions(
     params.push(recurringId);
   }
   // Add category filters
+  const categoryConditions: string[] = [];
   if (categoryIds.length > 0) {
-    const placeholders = categoryIds.map(() => "?").join(",");
-    sql += ` AND t.categoryId IN (${placeholders})`;
+    categoryConditions.push(`t.categoryId IN (${categoryIds.map(() => "?").join(",")})`);
     params.push(...categoryIds);
+  }
+  if (uncategorized) {
+    // Plain transfers never have a category, so they aren't missing one
+    categoryConditions.push("(t.categoryId IS NULL AND (t.type != 'transfer' OR t.isExpenseTransfer = 1 OR t.isIncomeTransfer = 1))");
+  }
+  if (categoryConditions.length > 0) {
+    sql += ` AND (${categoryConditions.join(" OR ")})`;
   }
 
   // Add account filters

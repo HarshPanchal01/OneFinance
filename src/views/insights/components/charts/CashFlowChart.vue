@@ -104,7 +104,6 @@ const chartOptions = computed(() => ({
           type: type as 'income' | 'expense'
         };
 
-        store.setTransactionFilter(filter);
         store.searchTransactions(filter);
       }
     }

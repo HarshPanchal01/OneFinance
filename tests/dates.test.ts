@@ -121,9 +121,9 @@ describe("finance store", () => {
   });
 
   it("puts Jan 1 transactions in the right year", async () => {
-    stubApi({ getTransactions: [{ id: 1, date: "2025-12-31" }, { id: 2, date: "2026-01-01" }, { id: 3, date: "2027-01-01" }] });
+    stubApi({ getTransactions: [{ id: 1, date: "2025-12-31" }, { id: 2, date: "2026-01-01" }, { id: 3, date: "2027-01-01" }], getMonthlyTrends: [] });
     const store = useFinanceStore();
-    await store.fetchTransactions(null, 2026);
+    await store.selectYear(2026);
     expect(store.transactions.map(t => t.id)).toEqual([2]);
   });
 
